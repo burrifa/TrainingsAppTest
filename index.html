@@ -31,10 +31,11 @@ nav button{font-size:.85rem}nav{display:grid;grid-template-columns:repeat(4,1fr)
 .day.past{opacity:.5}.day.now{border:2px solid var(--acc)}.day{cursor:pointer}
 .rz{display:flex;align-items:center;gap:.5rem}.rz button{margin:0}.rad{flex:1;height:108px;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;border:1px solid var(--line);border-radius:8px;background:linear-gradient(transparent 36px,var(--line) 36px 72px,transparent 72px),var(--card);text-align:center}.rad b,.rad i{display:block;height:36px;line-height:36px;scroll-snap-align:center}.rad i{scroll-snap-align:none}
 button.alt[data-skip]{background:#f2c230;border-color:#f2c230;color:#13241b}button.alt[data-end]{background:#c62f2f;border-color:#c62f2f;color:#fff}
+button.alt[data-go="frei"]{background:rgba(47,111,176,.14);border-color:#5b87b5;color:var(--ink)}button.alt[data-go="kater"]{background:rgba(140,100,170,.14);border-color:#9a7fb0;color:var(--ink)}
 [hidden]{display:none!important}
 </style></head><body><main>
 <nav><button data-tab="0">Start</button><button data-tab="3">Aktuelles Training</button><button data-tab="1">Mein Profil</button><button data-tab="2">Fußball</button></nav>
-<div id="p0"><div id="gym"></div><section id="plan"></section><div id="hist"></div></div>
+<div id="p0"><div id="gym"></div><section id="plan"></section><div id="hist"></div><p class="note">Bei Schmerzen, Schwindel oder Vorerkrankungen erst ärztlich abklären. Steigere Umfang und Gewichte langsam.</p></div>
 <div id="p1" hidden><h2>Mein Profil</h2><label>Name<input id="name"></label>
 <label>Alter<input id="age" type="number" inputmode="numeric" min="10" max="99"></label>
 <label>Fitnesslevel<select id="level"><option value="0">Einsteiger</option><option value="1" selected>Fortgeschritten</option><option value="2">Sehr erfahren</option></select></label>
@@ -126,7 +127,7 @@ if(!fb&&week[i]){const a=angepasst([week[i][0],week[i][1],Math.round(week[i][2]*
 if(kt.length)i2+=` · Muskelkater: ${kt.join(', ')}`;
 if(Q[i]&&/Hyrox|Koppel/.test(Q[i][0])){Q[i][2]=phasen(Q[i]).reduce((a,x)=>a+x[1],0);t=`${Q[i][0]}, ${Q[i][2]} Min.`}
 if(wo){}else if(i<h0&&fest[tag]){({t,i2,fb,p:Q[i]}=fest[tag])}else{fest[tag]={t,i2,fb,p:Q[i]};try{localStorage.setItem('fest',JSON.stringify(fest))}catch(x){}}
-return `<div class="day${fb}${wo?'':i<h0?' past':i===h0?' now':''}" role="button" tabindex="0" data-tag="${tag}" data-jetzt="${i}"><b>${d}<small>${dat.getDate()}.${dat.getMonth()+1}.</small></b><div>${t}<small>${i2}</small>${n?`<small>✓ ${n} Training(s) protokolliert</small>`:''}</div></div><div></div>`}).join('')+notes.map(x=>`<p class="note">${x}</p>`).join('')+'<p class="note">Bei Schmerzen, Schwindel oder Vorerkrankungen erst ärztlich abklären. Steigere Umfang und Gewichte langsam.</p>'}
+return `<div class="day${fb}${wo?'':i<h0?' past':i===h0?' now':''}" role="button" tabindex="0" data-tag="${tag}" data-jetzt="${i}"><b>${d}<small>${dat.getDate()}.${dat.getMonth()+1}.</small></b><div>${t}<small>${i2}</small>${n?`<small>✓ ${n} Training(s) protokolliert</small>`:''}</div></div><div></div>`}).join('')+notes.map(x=>`<p class="note">${x}</p>`).join('')}
 
 const say=t=>$('msg').textContent=t;
 $('share').onclick=async()=>{
@@ -288,6 +289,7 @@ const guided=(ph,lauf)=>{Object.assign(akt,{ph,lauf,cp:null,i:0,t0:null,el:0,sum
 const istL=()=>akt.lauf??istLauf(akt.n);
 function laufUI(){$('plan').hidden=$('hist').hidden=true;const x=akt.ph[akt.i],L=istL();
 let h=`<h2>${akt.n}</h2>`;
+if(x&&!akt.i&&!akt.t0&&!akt.el&&!akt.sum)h+=`<p><b>Ablauf, ca. ${summe(akt.ph)} Min.</b></p><ol>${akt.ph.map(y=>`<li>${y[0]}: ${ms(y[1]*60)} Min.</li>`).join('')}</ol>`;
 if(x)h+=`<p>Phase ${akt.i+1} von ${akt.ph.length}</p><h3>${x[0]}</h3><p id="uhr" style="font-size:3.5rem;margin:0">${ms(Math.max(0,Math.ceil(x[1]*60-cur()/1000)))}</p><p>Gesamtzeit: <b id="ges">${ms(Math.floor(gesamt()/1000))}</b></p><p>${akt.ph[akt.i+1]?'Danach: '+akt.ph[akt.i+1][0]:'Letzte Phase'}</p><button data-play style="width:100%">${akt.t0?'❚❚ Anhalten':'▶ Play'}</button>${akt.ph[akt.i+1]?'<button class="alt" data-weiter>Nächste Phase</button>':''}<button class="alt" data-fertig>Training beenden</button>`;
 else h+=`<p>Dauer: <b>${ms(dauer())} Min.</b> ${akt.sum>0?'(gestoppt)':'(geplant, Timer lief nicht)'}</p>`+(akt.korr?`<p>Minuten</p>${wheel('min',0,300)}<p>Sekunden</p>${wheel('sec',0,59)}`:'<button class="alt" data-korr>Dauer korrigieren</button>')+(L?`<p>Strecke: ganze km</p>${wheel('km',0,60)}<p>plus × 100 m</p>${wheel('hm',0,9)}`:'')+`<p>Durchschnitts-Herzfrequenz</p>${wheel('hr',60,220)}${chip(akt.ohne,'data-ohne',(akt.ohne?'✓ ':'')+'Nicht gemessen')}<p>Wie anstrengend? Tippen speichert.</p>`+['locker','mittel','hart'].map(e=>`<button data-e="${e}">${e}</button>`).join('')+'<p id="gm" role="status"></p>';
 $('gym').innerHTML=h+'<button class="alt" data-end>Abbrechen</button>';
@@ -321,7 +323,7 @@ if(T3&&akt&&akt.ph)return laufUI();
 let h=warn?`<p class="note">${warn}</p>`:'',u,fig=false;
 $('hist').innerHTML=log.length?'<details><summary>Alle Trainings</summary>'+[...log].reverse().map(karte).join('')+'</details>':'';
 if(!T3){if(akt)h+='<button data-zurueck style="width:100%">Aktuelles Training fortsetzen</button>';else{
-h+=`<button data-go="plan" style="width:100%">Training starten</button><button class="alt" data-go="frei" style="width:100%">Choose and Train</button><button class="alt" data-go="kater" style="width:100%">Muskelkater-Modus</button>`;
+h+=`<button data-go="plan" style="width:100%">Heutiges Plan-Training starten</button><button class="alt" data-go="frei" style="width:100%">Choose and Train</button><button class="alt" data-go="kater" style="width:100%">Muskelkater-Modus</button>`;
 if(wahl)h+=`<p class="note">Für ${sel.tag}</p>`;
 const P=PL[sel.i],nurPlan=P&&!P[0].startsWith('Kraft');
 if(wahl==='kater')h+='<p>Wo hast du Muskelkater?</p>'+KG.map(n=>chip((kater[sel.tag]||[]).includes(n),`data-kt="${n}"`,n)).join('')+'<p><small>Dein Plan für den Tag passt sich sofort an. Bei stechendem Schmerz, Schwellung oder Beschwerden über mehrere Tage: ärztlich abklären.</small></p>';
