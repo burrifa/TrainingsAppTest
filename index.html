@@ -39,7 +39,7 @@ button.alt[data-go="frei"]{background:rgba(47,111,176,.14);border-color:#5b87b5;
 <div id="p1" hidden><h2>Mein Profil</h2><label>Name<input id="name"></label>
 <label>Alter<input id="age" type="number" inputmode="numeric" min="10" max="99"></label>
 <label>Fitnesslevel<select id="level"><option value="0">Einsteiger</option><option value="1" selected>Fortgeschritten</option><option value="2">Sehr erfahren</option></select></label>
-<label>Zusätzliche Einheiten pro Woche (ohne Fußball)<select id="count"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+<label>Zusätzliche Einheiten pro Woche (ohne Fußball)<select id="count"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option></select></label>
 <h2>Ziel</h2>
 <p>Deine Ziele (mehrere möglich)</p><div id="goals"></div><input type="hidden" id="goal" value="Allgemein fit werden"><label>Kraft-Split<select id="split"><option>Ganzkörper</option><option>Ober-/Unterkörper</option><option>Push/Pull/Beine</option></select></label><div id="ev"><label>Name des Events<input id="evname"></label><label>Datum<input id="evdate" type="date"></label></div>
 <div id="body"><label>Gewicht in kg (freiwillig)<input id="kg" type="number" inputmode="decimal"></label><label>Größe in cm (freiwillig)<input id="cm" type="number" inputmode="numeric"></label></div>
@@ -85,48 +85,47 @@ let goals=p.goal.split('|').filter(g=>G[g]);
 if(age<18&&goals.includes('Abnehmen')){goals=goals.filter(g=>g!=='Abnehmen');notes.push('Unter 18 planen wir kein Abnehmen. Du bekommst einen Fitnessplan; sprich bei Gewichtsfragen mit einer Ärztin oder einem Arzt.')}
 if(!goals.length)goals=['Allgemein fit werden'];
 const pause=p.phase==='Pause',tr=pause?[]:p.train,ma=pause?[]:p.match,fix=new Set([...tr,...ma]);
-let n=+p.count,f=[.8,1,1.15][+p.level];
-if(+p.level===0)n=Math.min(n,3);
-if(p.phase==='Laufende Saison')n=Math.min(n,3);
-n=Math.max(0,Math.min(n,6-fix.size));
+const f0=[.8,1,1.15][+p.level];let f=f0;
+const n=Math.min(+p.count,14-fix.size);
+if(+p.count>n)notes.push(`Mit ${fix.size} Fußballtagen passen höchstens ${n} zusätzliche Einheiten in die Woche.`);
+if(n>3&&(+p.level===0||p.phase==='Laufende Saison'||age<18))notes.push('Das ist mehr, als für dich gerade sinnvoll ist (eher bis 3). Achte auf Erholung.');
+if(n+fix.size>6)notes.push('Kein freier Tag: Plane im echten Training mindestens einen Ruhetag ein.');
 if(!$('ev').hidden&&p.evdate){
 const w=Math.ceil((new Date(p.evdate)-new Date())/6048e5)-(wo||0);
 if(w<0)notes.push('Das Eventdatum liegt in der Vergangenheit.');
 else{const s=w<=1?['Entlastungswoche',.5]:w<=4?['Spezifische Phase',1.1]:w<=12?['Aufbauphase',1]:['Grundlagenphase',.9];f*=s[1];notes.push(`Noch ${w} Woche(n) bis zum Event: ${s[0]}.`);
 if(goals.some(g=>/marathon/i.test(g))&&w<(goals.includes('Marathon')?16:10))notes.push('Die Zeit ist knapp. Steigere vorsichtig und prüfe, ob das Ziel realistisch ist.')}}
-const week=D.map(()=>null),near=(d,x)=>x.includes((d+1)%7);
-let done=0;
+const week=D.map(()=>[]);
 const L=[];for(let i=0;i<5;i++)for(const g of goals){const x=G[g][i];if(x&&!L.includes(x))L.push(x)}
 const SP={'Ober-/Unterkörper':['Oberkörper','Unterkörper'],'Push/Pull/Beine':['Push','Pull','Beine']}[p.split];let k=0;
 if(SP)L.forEach((x,i)=>{if(x[0].startsWith('Kraft')){const m=SP[k++%SP.length];L[i]=['Kraft '+m,'Studio: '+m+'-Training',50,/Unter|Beine/.test(m)?1:0]}});
-for(const s of L){
-if(done>=n)break;
-let best=-1,score=-99;
-for(let d=0;d<7;d++){
-if(fix.has(d)||week[d])continue;
-if(s[3]&&(near(d,ma)||ma.includes((d+6)%7)))continue;
-let v=0;for(const o of [(d+6)%7,(d+1)%7])v-=(week[o]?.[3]&&s[3]?3:0)+(week[o]?1:0)+(fix.has(o)?1:0);
-if(s===lang&&d>4)v+=2;
-if(v>score){score=v;best=d}}
-if(best<0)continue;
-week[best]=s;done++}
-if(done<n)notes.push('Wegen deiner Spieltage passen nicht alle Einheiten sinnvoll in die Woche.');
+const spiel=d=>ma.includes(d),nah=d=>spiel(d)||spiel((d+1)%7)||spiel((d+6)%7),maxH=2+ +p.level;
+const offen=[0,1,2,3,4,5,6].filter(d=>!fix.has(d)),erst=Math.min(n,offen.length);let hart=0;
+const platz=s=>{let best=-1,score=-99;for(const d of offen){if(week[d].length||(s[3]&&nah(d)))continue;
+let v=0;for(const o of [(d+6)%7,(d+1)%7])v-=(s[3]&&week[o].some(x=>x[3])?3:0)+(week[o].length?1:0)+(fix.has(o)?1:0);
+if(s===lang&&d>4)v+=2;if(v>score){score=v;best=d}}return best};
+for(let k=0;k<erst;k++){let s=L[k%L.length];if(s[3]&&hart>=maxH)s=[locker,kraftO,cardio,mob][k%4];
+let d=platz(s);if(d<0){s=k%2?kraftO:mob;d=platz(s)}week[d].push(s);if(s[3])hart++}
+const rang=d=>spiel(d)?3:fix.has(d)?1:0;
+[0,1,2,3,4,5,6].sort((a,b)=>rang(a)-rang(b)).slice(0,n-erst).forEach((d,k)=>{const a=week[d][0];
+const x=nah(d)?(a===mob?swim:mob):fix.has(d)?kraftO:a[0].startsWith('Kraft')?[locker,swim,cardio][k%3]:k%2&&a!==mob?mob:kraftO;
+x[0].startsWith('Kraft')?week[d].unshift(x):week[d].push(x)});
 if(p.phase==='Laufende Saison')notes.push('In der Saison hat Erholung Vorrang: Umfang moderat halten.');
 if(tr.length+ma.length>5)notes.push('Sehr volle Fußballwoche: Plane mindestens einen freien Tag ein.');
 const heute=new Date(),h0=(heute.getDay()+6)%7;
-const Q=wo?[]:PL;
+const Q=wo?[]:PL,Q2=wo?[]:PL2;
 out.innerHTML=`<h2>${wo?'Nächste Woche':'Deine Woche'}</h2>`+D.map((d,i)=>{
 const dat=new Date(heute);dat.setDate(heute.getDate()-h0+i+(wo?7:0));const tag=dat.toLocaleDateString('de-DE');
 let t='Ruhetag',i2='Erholen, Spazierengehen ist okay',fb='';
 if(ma.includes(i)){t='Fußballspiel';i2='Gut aufwärmen, danach locker auslaufen';fb=' fb'}
 else if(tr.includes(i)){t='Fußballtraining';i2='Zählt als deine Belastung für heute';fb=' fb'}
-else if(week[i]){const s=week[i];t=`${s[0]}, ${Math.round(s[2]*f/5)*5} Min.`;i2=s[1]}
 const n=log.filter(x=>x.d===tag).length;
-Q[i]=null;const kt=kater[tag]||[];
-if(!fb&&week[i]){const a=angepasst([week[i][0],week[i][1],Math.round(week[i][2]*f/5)*5],kt);Q[i]=a;t=`${a[0]}, ${a[2]} Min.`;i2=a[1]}
+const kt=kater[tag]||[],E=week[i].map(x=>{const a=angepasst([x[0],x[1],Math.round(x[2]*f/5)*5],kt);if(/Hyrox|Koppel/.test(a[0]))a[2]=phasen(a).reduce((c,y)=>c+y[1],0);return a});
+Q[i]=E[0]||null;Q2[i]=E[1]||null;
+let z=E.map(a=>[`${a[0]}, ${a[2]} Min.`,a[1]]);if(fb)z.push([t,i2]);
+if(z.length){if(z.length>1)z=z.map((x,j)=>[(j?'Nachmittag: ':'Vormittag: ')+x[0],x[1]]);t=z[0][0];i2=z[0][1]+z.slice(1).map(x=>`</small>${x[0]}<small>${x[1]}`).join('')}
 if(kt.length)i2+=` · Muskelkater: ${kt.join(', ')}`;
-if(Q[i]&&/Hyrox|Koppel/.test(Q[i][0])){Q[i][2]=phasen(Q[i]).reduce((a,x)=>a+x[1],0);t=`${Q[i][0]}, ${Q[i][2]} Min.`}
-if(wo){}else if(i<h0&&fest[tag]){({t,i2,fb,p:Q[i]}=fest[tag])}else{fest[tag]={t,i2,fb,p:Q[i]};try{localStorage.setItem('fest',JSON.stringify(fest))}catch(x){}}
+if(wo){}else if(i<h0&&fest[tag]){({t,i2,fb,p:Q[i],p2:Q2[i]}=fest[tag])}else{fest[tag]={t,i2,fb,p:Q[i],p2:Q2[i]};try{localStorage.setItem('fest',JSON.stringify(fest))}catch(x){}}
 return `<div class="day${fb}${wo?'':i<h0?' past':i===h0?' now':''}" role="button" tabindex="0" data-tag="${tag}" data-jetzt="${i}"><b>${d}<small>${dat.getDate()}.${dat.getMonth()+1}.</small></b><div>${t}<small>${i2}</small>${n?`<small>✓ ${n} Training(s) protokolliert</small>`:''}</div></div><div></div>`}).join('')+notes.map(x=>`<p class="note">${x}</p>`).join('')}
 
 const say=t=>$('msg').textContent=t;
@@ -252,7 +251,8 @@ let kg=a.kg,text='Gleiches Gewicht, versuche mehr Wiederholungen.';
 if(oben(a)&&a.g!=='schwer'&&(a.g==='leicht'||(oben(b)&&b.kg===a.kg))){kg+=s;text=`Stark, heute ${zahl(s)} kg mehr.`}
 else if(a.r.some(x=>x<8)&&a.g==='schwer'){kg=Math.max(0,kg-s);text='Zuletzt zu schwer, heute etwas weniger.'}
 return{kg,text:`${text} Zuletzt: ${zahl(a.kg)} kg, ${a.r.join(' / ')}, ${a.g}.`}}
-var PL=[];
+var PL=[],PL2=[];
+const planP=()=>(sel.slot&&PL2[sel.i])||PL[sel.i];
 const jetzt=()=>({i:(new Date().getDay()+6)%7,tag:new Date().toLocaleDateString('de-DE')});
 var fest=hol('fest',{});
 let sel=jetzt(),kater=hol('kater',{});
@@ -325,9 +325,10 @@ $('hist').innerHTML=log.length?'<details><summary>Alle Trainings</summary>'+[...
 if(!T3){if(akt)h+='<button data-zurueck style="width:100%">Aktuelles Training fortsetzen</button>';else{
 h+=`<button data-go="plan" style="width:100%">Heutiges Plan-Training starten</button><button class="alt" data-go="frei" style="width:100%">Choose and Train</button><button class="alt" data-go="kater" style="width:100%">Muskelkater-Modus</button>`;
 if(wahl)h+=`<p class="note">Für ${sel.tag}</p>`;
-const P=PL[sel.i],nurPlan=P&&!P[0].startsWith('Kraft');
+const P=planP(),nurPlan=P&&!P[0].startsWith('Kraft');
 if(wahl==='kater')h+='<p>Wo hast du Muskelkater?</p>'+KG.map(n=>chip((kater[sel.tag]||[]).includes(n),`data-kt="${n}"`,n)).join('')+'<p><small>Dein Plan für den Tag passt sich sofort an. Bei stechendem Schmerz, Schwellung oder Beschwerden über mehrere Tage: ärztlich abklären.</small></p>';
 if(wahl==='plan'){const cardio=chip(mitC,'data-mitc',(mitC?'✓ ':'')+'+ Cardio danach');
+if(PL2[sel.i])h+=chip(!sel.slot,'data-slot="0"','Vormittag')+chip(sel.slot===1,'data-slot="1"','Nachmittag');
 if(!P)h+='<p>Für diesen Tag ist kein Training geplant.</p><button data-zufrei>Choose and Train</button>';
 else if(nurPlan)h+=`<h3>${P[0]}, ${P[2]} Min.</h3><ol>${phasen(P).map(x=>`<li>${x[0]}: ${x[1]} Min.</li>`).join('')}</ol><button data-lauf>Training öffnen</button>`;
 else{const n=P[0].slice(6).replace(' & Rumpf','');h+=`<h3>${n}</h3><p>${T[n].map(u=>U[u][0]).join(', ')}</p>${cardio}<p><button data-start="${n}" style="width:100%">Los geht’s</button></p>`}}
@@ -368,7 +369,7 @@ else if('half'in d){akt.half=!akt.half;b.classList.toggle('on');gewicht();merk()
 else if(d.go){wahl=d.go;sel=jetzt()}
 else if(d.day){sel={i:+d.day,tag:b.dataset.datum};wahl='plan';hoch=true}
 else if(d.kt){const l=kater[sel.tag]||[];kater[sel.tag]=l.includes(d.kt)?l.filter(x=>x!==d.kt):[...l,d.kt];try{localStorage.setItem('kater',JSON.stringify(kater))}catch(x){}}
-else if('lauf'in d){const P=PL[sel.i];neu(P[0],{ph:phasen(P),t0:null,el:0,sum:0,plan:P[2]});akt.w={min:P[2],sec:0,km:5,hm:0,hr:140};hoch=true}
+else if('lauf'in d){const P=planP();neu(P[0],{ph:phasen(P),t0:null,el:0,sum:0,plan:P[2]});akt.w={min:P[2],sec:0,km:5,hm:0,hr:140};hoch=true}
 else if('play'in d){if(akt.t0){akt.el=cur();akt.t0=null}else akt.t0=Date.now()}
 else if('weiter'in d){weiter();if(!akt.ph[akt.i])ende()}
 else if('fertig'in d){weiter();akt.i=akt.ph.length;ende();hoch=true}
@@ -382,6 +383,7 @@ const v=[...box.querySelectorAll('[data-split]')].map(x=>x.value.trim().replace(
 else if('vor'in d)zv=!zv;
 else if('nach'in d)zn=!zn;
 else if('zurueck'in d)tab(3);
+else if(d.slot)sel.slot=+d.slot;
 else if('zufrei'in d)wahl='frei';
 else if('mitc'in d)mitC=!mitC;
 else if(d.gr)frei.g=frei.g.includes(d.gr)?frei.g.filter(x=>x!==d.gr):[...frei.g,d.gr];
