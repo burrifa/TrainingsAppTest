@@ -122,6 +122,8 @@ const n=log.filter(x=>x.d===tag).length;
 PL[i]=null;const kt=kater[tag]||[];
 if(!fb&&week[i]){const a=angepasst([week[i][0],week[i][1],Math.round(week[i][2]*f/5)*5],kt);PL[i]=a;t=`${a[0]}, ${a[2]} Min.`;i2=a[1]}
 if(kt.length)i2+=` · Muskelkater: ${kt.join(', ')}`;
+if(PL[i]&&/Hyrox|Koppel/.test(PL[i][0])){PL[i][2]=phasen(PL[i]).reduce((a,x)=>a+x[1],0);t=`${PL[i][0]}, ${PL[i][2]} Min.`}
+if(i<h0&&fest[tag]){({t,i2,fb,p:PL[i]}=fest[tag])}else{fest[tag]={t,i2,fb,p:PL[i]};try{localStorage.setItem('fest',JSON.stringify(fest))}catch(x){}}
 return `<div class="day${fb}${i<h0?' past':i===h0?' now':''}" role="button" tabindex="0" data-tag="${tag}"><b>${d}<small>${dat.getDate()}.${dat.getMonth()+1}.</small></b><div>${t}<small>${i2}</small>${n?`<small>✓ ${n} Training(s) protokolliert</small>`:''}</div></div><div></div>`}).join('')+notes.map(x=>`<p class="note">${x}</p>`).join('')+'<p class="note">Bei Schmerzen, Schwindel oder Vorerkrankungen erst ärztlich abklären. Steigere Umfang und Gewichte langsam.</p>'}
 
 const say=t=>$('msg').textContent=t;
@@ -249,6 +251,7 @@ else if(a.r.some(x=>x<8)&&a.g==='schwer'){kg=Math.max(0,kg-s);text='Zuletzt zu s
 return{kg,text:`${text} Zuletzt: ${zahl(a.kg)} kg, ${a.r.join(' / ')}, ${a.g}.`}}
 var PL=[];
 const jetzt=()=>({i:(new Date().getDay()+6)%7,tag:new Date().toLocaleDateString('de-DE')});
+var fest=hol('fest',{});
 let sel=jetzt(),kater=hol('kater',{});
 const KG=['Brust','Rücken','Schultern','Arme','Bauch','Po','Oberschenkel vorne','Oberschenkel hinten','Waden'];
 const EM={brust:['Brust'],ruder:['Rücken'],zug:['Rücken'],schulter:['Schultern'],bizeps:['Arme'],trizeps:['Arme'],bauch:['Bauch'],beuge:['Oberschenkel vorne','Po'],lunge:['Oberschenkel vorne','Po'],heben:['Oberschenkel hinten','Po']};
@@ -258,21 +261,27 @@ function angepasst(s,k){if(s[0].startsWith('Kraft')||!k.some(x=>/Ober|Waden|Po/.
 return k.includes('Waden')?['Lockeres Radfahren','Wegen Muskelkater in den Waden: Rad statt Laufen, ganz leichte Gänge',30]:['Regenerationslauf','Wegen Muskelkater: sehr langsam, bei Schmerzen abbrechen',25]}
 function phasen([n,,m]){const rand=(a,b,c)=>[['Einlaufen bzw. Aufwärmen: sehr locker',a],[b,Math.max(5,m-a-c)],['Auslaufen: locker austraben',c]];
 if(/Intervall/.test(n)){const x=Math.max(3,Math.floor((m-20)/4));return[['Einlaufen: locker',10],...Array.from({length:x},(_,i)=>[[`Intervall ${i+1}/${x}: schnell, 8 von 10`,2],['Trabpause',2]]).flat(),['Auslaufen',Math.max(5,m-10-x*4)]]}
-if(/Hyrox/.test(n))return[['Einlaufen',10],...['Rudern','Ausfallschritte','Wall Balls (oder Kniebeuge mit Wurf)','Schlitten (oder Farmer’s Walk)'].flatMap(x=>[['Laufen, zügig',4],[x,3]]),['Auslaufen',5]];
+const pause=['Pause: Station wechseln',1];
+if(/Koppel/.test(n))return[['Rad fahren',Math.round(m*.65)],['Pause: aufs Laufen wechseln',3],['Laufen',Math.round(m*.25)],['Auslaufen',5]];
+if(/Hyrox/.test(n))return[['Einlaufen',10],...['Rudern','Ausfallschritte','Wall Balls (oder Kniebeuge mit Wurf)','Schlitten (oder Farmer’s Walk)'].flatMap(x=>[['Laufen, zügig',4],pause,[x,3],pause]),['Auslaufen',5]];
 if(/Tempo/.test(n))return rand(10,'Zügig: 7 von 10, nur kurze Sätze möglich',10);
 return rand(5,'Hauptteil: ruhig, Unterhalten möglich',5)}
 function art(hr,g){const max=208-.7*(+$('age').value||30),p=hr/max;return g==='hart'||p>=.82?'Harter Lauf':g==='locker'&&p<.76?'Lockerer Lauf':'Mittlerer Lauf'}
 const ms=x=>`${Math.floor(x/60)}:${String(Math.round(x%60)).padStart(2,'0')}`;
 function laufZeile(t){const r=t.run;if(!r)return'';return[r.km?`${zahl(r.km)} km`:'',`${ms(r.sec)} Min.`,r.km?`Pace ${ms(Math.round(r.sec/r.km))} /km`:'',r.hr?`Puls ${r.hr}`:'',`gefühlt ${r.g}`,`Einschätzung: ${r.km?r.art:r.art.replace('r Lauf','s Training')}`,(r.splits||[]).some(Boolean)?'Splits: '+r.splits.map((x,i)=>`km ${i+1} ${x||'–'}`).join(', '):''].filter(Boolean).join(' · ')}
+const cur=()=>(akt.el||0)+(akt.t0?Date.now()-akt.t0:0),gesamt=()=>(akt.sum||0)+cur();
+function weiter(){akt.sum=gesamt();akt.el=0;akt.i++;if(akt.t0)akt.t0=Date.now()}
+function ende(){akt.t0=null;const x=Math.round(akt.sum/1000);if(x>=60){akt.w.min=Math.floor(x/60);akt.w.sec=x%60}}
+const dauer=()=>akt.sum>=6e4?Math.round(akt.sum/1000):(akt.plan||0)*60;
 function laufUI(){$('plan').hidden=$('hist').hidden=true;const x=akt.ph[akt.i],L=istLauf(akt.n);
 let h=`<h2>${akt.n}</h2>`;
-if(x)h+=`<p>Phase ${akt.i+1} von ${akt.ph.length}</p><h3>${x[0]}</h3><p id="uhr" style="font-size:3.5rem;margin:0">${ms(x[1]*60)}</p><p>${akt.ph[akt.i+1]?'Danach: '+akt.ph[akt.i+1][0]:'Letzte Phase'}</p><button data-weiter>Nächste Phase</button><button class="alt" data-fertig>Zur Eingabe</button>`;
-else h+=`<p>Dauer: Minuten</p>${wheel('min',0,300)}<p>Sekunden</p>${wheel('sec',0,59)}`+(L?`<p>Strecke: ganze km</p>${wheel('km',0,60)}<p>plus × 100 m</p>${wheel('hm',0,9)}`:'')+`<p>Durchschnitts-Herzfrequenz</p>${wheel('hr',60,220)}${chip(akt.ohne,'data-ohne',(akt.ohne?'✓ ':'')+'Nicht gemessen')}<p>Wie anstrengend? Tippen speichert.</p>`+['locker','mittel','hart'].map(e=>`<button data-e="${e}">${e}</button>`).join('')+'<p id="gm" role="status"></p>';
+if(x)h+=`<p>Phase ${akt.i+1} von ${akt.ph.length}</p><h3>${x[0]}</h3><p id="uhr" style="font-size:3.5rem;margin:0">${ms(Math.ceil(x[1]*60-cur()/1000))}</p><p>Gesamtzeit: <b id="ges">${ms(Math.floor(gesamt()/1000))}</b></p><p>${akt.ph[akt.i+1]?'Danach: '+akt.ph[akt.i+1][0]:'Letzte Phase'}</p><button data-play style="width:100%">${akt.t0?'❚❚ Anhalten':'▶ Play'}</button><button class="alt" data-weiter>Nächste Phase</button><button class="alt" data-fertig>Zur Eingabe</button>`;
+else h+=(L?`<p>Dauer: Minuten</p>${wheel('min',0,300)}<p>Sekunden</p>${wheel('sec',0,59)}<p>Strecke: ganze km</p>${wheel('km',0,60)}<p>plus × 100 m</p>${wheel('hm',0,9)}`:`<p>Dauer: <b>${ms(dauer())} Min.</b> ${akt.sum>=6e4?'(gestoppt)':'(geplant, Timer lief nicht)'}</p>`)+`<p>Durchschnitts-Herzfrequenz</p>${wheel('hr',60,220)}${chip(akt.ohne,'data-ohne',(akt.ohne?'✓ ':'')+'Nicht gemessen')}<p>Wie anstrengend? Tippen speichert.</p>`+['locker','mittel','hart'].map(e=>`<button data-e="${e}">${e}</button>`).join('')+'<p id="gm" role="status"></p>';
 $('gym').innerHTML=h+'<button class="alt" data-end>Abbrechen</button>';
 $('gym').querySelectorAll('.rad').forEach(r=>{ziehbar(r);const k=r.dataset.k,min=+r.dataset.min;r.scrollTop=(akt.w[k]-min)*36;r.onscroll=()=>{if(akt){akt.w[k]=Math.round(r.scrollTop/36)+min;merk()}}})}
-setInterval(()=>{if(!akt||!akt.ph||!akt.ph[akt.i])return;let neuePhase=false;
-while(akt.ph[akt.i]&&Date.now()-akt.t0>=akt.ph[akt.i][1]*6e4){akt.t0+=akt.ph[akt.i][1]*6e4;akt.i++;neuePhase=true}
-if(neuePhase){merk();laufUI()}else if($('uhr'))$('uhr').textContent=ms(Math.ceil(akt.ph[akt.i][1]*60-(Date.now()-akt.t0)/1000))},500);
+setInterval(()=>{if(!akt||!akt.ph||!akt.t0||!akt.ph[akt.i])return;let neuePhase=false;
+while(akt.ph[akt.i]&&cur()>=akt.ph[akt.i][1]*6e4){const rest=cur()-akt.ph[akt.i][1]*6e4;akt.sum=(akt.sum||0)+akt.ph[akt.i][1]*6e4;akt.i++;akt.el=rest;akt.t0=Date.now();neuePhase=true}
+if(neuePhase){if(!akt.ph[akt.i]){akt.el=0;ende()}merk();laufUI()}else if($('uhr')){$('uhr').textContent=ms(Math.ceil(akt.ph[akt.i][1]*60-cur()/1000));$('ges').textContent=ms(Math.floor(gesamt()/1000))}},500);
 $('p0').addEventListener('change',e=>e.stopPropagation());
 let wahl=null,frei={g:[],c:false,min:45},mitC=false;
 const GR={'Brust':['brust'],'Rücken':['ruder','zug'],'Schultern':['schulter'],'Arme':['bizeps','trizeps'],'Beine':['beuge','lunge'],'Po & Beinrückseite':['heben'],'Bauch':['bauch']};
@@ -292,9 +301,11 @@ h+=`<button data-go="plan" style="width:100%">Training starten</button><button c
 if(wahl)h+=`<p class="note">Für ${sel.tag}</p>`;
 const P=PL[sel.i],nurPlan=P&&!P[0].startsWith('Kraft');
 if(wahl==='kater')h+='<p>Wo hast du Muskelkater?</p>'+KG.map(n=>chip((kater[sel.tag]||[]).includes(n),`data-kt="${n}"`,n)).join('')+'<p><small>Dein Plan für den Tag passt sich sofort an. Bei stechendem Schmerz, Schwellung oder Beschwerden über mehrere Tage: ärztlich abklären.</small></p>';
-if(wahl==='plan'&&nurPlan)h+=`<h3>${P[0]}</h3><ol>${phasen(P).map(x=>`<li>${x[0]}: ${x[1]} Min.</li>`).join('')}</ol><button data-lauf>Jetzt starten</button>`;
-if(wahl==='plan'&&!nurPlan)h+=chip(mitC,'data-mitc',(mitC?'✓ ':'')+'+ Cardio danach')+[['Ganzkörper',['Ganzkörper A','Ganzkörper B']],['Ober-/Unterkörper',['Oberkörper','Unterkörper']],['Push/Pull/Beine',['Push','Pull','Beine']]].map(([t,l])=>`<p>${t}</p>`+l.map(n=>`<button data-start="${n}">${n}</button>`).join('')).join('');
-if(wahl==='frei')h+='<p>Was willst du heute trainieren?</p>'+Object.keys(GR).map(n=>chip(frei.g.includes(n),`data-gr="${n}"`,n)).join('')+chip(frei.c,'data-fc','Cardio')+'<p>Wie viel Zeit hast du?</p>'+[20,30,45,60,75,90].map(m=>chip(frei.min===m,`data-min="${m}"`,m+' Min.')).join('')+'<p><button data-los style="width:100%">Workout erstellen</button></p><p id="fm" role="status"></p>'}
+if(wahl==='plan'){const cardio=chip(mitC,'data-mitc',(mitC?'✓ ':'')+'+ Cardio danach');
+if(!P)h+='<p>Für diesen Tag ist kein Training geplant.</p><button data-zufrei>Choose and Train</button>';
+else if(nurPlan)h+=`<h3>${P[0]}, ${P[2]} Min.</h3><ol>${phasen(P).map(x=>`<li>${x[0]}: ${x[1]} Min.</li>`).join('')}</ol><button data-lauf>Training öffnen</button>`;
+else{const n=P[0].slice(6).replace(' & Rumpf','');h+=`<h3>${n}</h3><p>${T[n].map(u=>U[u][0]).join(', ')}</p>${cardio}<p><button data-start="${n}" style="width:100%">Los geht’s</button></p>`}}
+if(wahl==='frei')h+='<p>Was willst du heute trainieren?</p>'+Object.keys(GR).map(n=>chip(frei.g.includes(n),`data-gr="${n}"`,n)).join('')+chip(frei.c,'data-fc','Cardio')+'<p>Oder direkt ein Ganzkörpertraining (Cardio oben wählbar):</p>'+['Ganzkörper A','Ganzkörper B'].map(n=>`<button class="alt" data-start="${n}">${n}</button>`).join('')+'<p>Für ein eigenes Workout: Wie viel Zeit hast du?</p>'+[20,30,45,60,75,90].map(m=>chip(frei.min===m,`data-min="${m}"`,m+' Min.')).join('')+'<p><button data-los style="width:100%">Workout erstellen</button></p><p id="fm" role="status"></p>'}
 else{
 h+=`<h2>${akt.n}</h2>${akt.info?`<p>${akt.info}</p>`:''}`+akt.ex.map(e=>`<p class="note">${zeile(e)}</p>`).join('')+(akt.c?`<p class="note">${cz(akt)}</p>`:'');
 u=liste()[akt.i];
@@ -325,15 +336,17 @@ else if('half'in d){akt.half=!akt.half;b.classList.toggle('on');gewicht();merk()
 else if(d.go){wahl=d.go;sel=jetzt()}
 else if(d.day){sel={i:+d.day,tag:b.dataset.datum};wahl='plan';hoch=true}
 else if(d.kt){const l=kater[sel.tag]||[];kater[sel.tag]=l.includes(d.kt)?l.filter(x=>x!==d.kt):[...l,d.kt];try{localStorage.setItem('kater',JSON.stringify(kater))}catch(x){}}
-else if('lauf'in d){const P=PL[sel.i];neu(P[0],{ph:phasen(P),t0:Date.now()});akt.w={min:P[2],sec:0,km:5,hm:0,hr:140};hoch=true}
-else if('weiter'in d){akt.i++;akt.t0=Date.now()}
-else if('fertig'in d){akt.i=akt.ph.length;hoch=true}
+else if('lauf'in d){const P=PL[sel.i];neu(P[0],{ph:phasen(P),t0:null,el:0,sum:0,plan:P[2]});akt.w={min:P[2],sec:0,km:5,hm:0,hr:140};hoch=true}
+else if('play'in d){if(akt.t0){akt.el=cur();akt.t0=null}else akt.t0=Date.now()}
+else if('weiter'in d){weiter();if(!akt.ph[akt.i])ende()}
+else if('fertig'in d){weiter();akt.i=akt.ph.length;ende();hoch=true}
 else if('ohne'in d)akt.ohne=!akt.ohne;
-else if(d.e){const w=akt.w,sec=w.min*60+w.sec,km=istLauf(akt.n)?w.km+w.hm/10:0,hr=akt.ohne?0:w.hr;
+else if(d.e){const w=akt.w,sec=istLauf(akt.n)?w.min*60+w.sec:dauer(),km=istLauf(akt.n)?w.km+w.hm/10:0,hr=akt.ohne?0:w.hr;
 if(!sec||(istLauf(akt.n)&&!km)){$('gm').textContent='Bitte Dauer und Strecke einstellen.';return}
 fertig={d:akt.d,n:akt.n,ex:[],run:{sec,km,hr,g:d.e,art:art(hr,d.e)}};log.push(fertig);akt=null;hoch=true}
 else if('splits'in d){const t=log[+d.splits],box=b.parentNode;if(!box.querySelector('input')){b.insertAdjacentHTML('beforebegin',Array.from({length:Math.ceil(t.run.km)},(_,i)=>`<label>km ${i+1} (Min:Sek)<input data-split placeholder="5:30" value="${(t.run.splits||[])[i]||''}"></label>`).join(''));b.textContent='Splits speichern';return}
 const v=[...box.querySelectorAll('[data-split]')].map(x=>x.value.trim().replace(/[.,]/,':'));if(v.some(x=>x&&!/^\d{1,2}:[0-5]\d$/.test(x))){b.textContent='Format Min:Sek, z. B. 5:30';return}t.run.splits=v}
+else if('zufrei'in d)wahl='frei';
 else if('mitc'in d)mitC=!mitC;
 else if(d.gr)frei.g=frei.g.includes(d.gr)?frei.g.filter(x=>x!==d.gr):[...frei.g,d.gr];
 else if('fc'in d)frei.c=!frei.c;
@@ -344,7 +357,7 @@ const cm=frei.c?(frei.g.length?Math.round(frei.min*.3/5)*5:frei.min-5):0,platz=f
 const pool=[];for(let i=0;i<2;i++)frei.g.forEach(n=>GR[n][i]&&!weh(GR[n][i],kater[sel.tag]||[])&&pool.push(GR[n][i]));
 const list=pool.slice(0,platz),fehlt=platz<frei.g.length;
 neu('Workout: '+[...frei.g,...(frei.c?['Cardio']:[])].join(' + '),{list,cardio:frei.c,info:`${frei.min} Min.: 5 Min. aufwärmen, ${list.length} Übungen mit je 3 Sätzen${cm?`, danach ${cm} Min. Cardio`:''}.${fehlt?' Für alle Gruppen reicht die Zeit nicht.':''}`});akt.w.cm=Math.max(5,cm);hoch=true}
-else if(d.start){const k=kater[sel.tag]||[],list=T[d.start].filter(u=>!weh(u,k));if(!list.length){b.textContent='Wegen Muskelkater heute nicht';return}neu(d.start,{cardio:mitC,list,info:list.length<T[d.start].length?'Übungen für Muskeln mit Muskelkater wurden entfernt.':''});akt.w.cm=20;hoch=true}
+else if(d.start){const k=kater[sel.tag]||[],list=T[d.start].filter(u=>!weh(u,k));if(!list.length){b.textContent='Wegen Muskelkater heute nicht';return}neu(d.start,{cardio:wahl==='frei'?frei.c:mitC,list,info:list.length<T[d.start].length?'Übungen für Muskeln mit Muskelkater wurden entfernt.':''});akt.w.cm=20;hoch=true}
 else if(d.v){akt.v=+d.v;const k=tipp(liste()[akt.i],akt.v).kg||0;akt.w={...akt.w,kg:Math.floor(k),r0:0,r1:0,r2:0};akt.half=k%1>0}
 else if(d.g){const r=[akt.w.r0,akt.w.r1,akt.w.r2].filter(x=>x>0),kg=akt.w.kg+(akt.half?.5:0);
 if((!kg&&akt.v!==3)||!r.length){$('gm').textContent='Bitte Gewicht und mindestens einen Satz einstellen.';return}
