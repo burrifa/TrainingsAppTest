@@ -30,6 +30,7 @@ nav button{font-size:.85rem}nav{display:grid;grid-template-columns:repeat(4,1fr)
 .pick button,nav button{background:var(--card);color:var(--ink);border:1px solid var(--line)}.pick button.on,nav button.on,.half.on{background:var(--acc);color:var(--on)}
 .day.past{opacity:.5}.day.now{border:2px solid var(--acc)}.day{cursor:pointer}
 .rz{display:flex;align-items:center;gap:.5rem}.rz button{margin:0}.rad{flex:1;height:108px;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;border:1px solid var(--line);border-radius:8px;background:linear-gradient(transparent 36px,var(--line) 36px 72px,transparent 72px),var(--card);text-align:center}.rad b,.rad i{display:block;height:36px;line-height:36px;scroll-snap-align:center}.rad i{scroll-snap-align:none}
+button.alt[data-skip]{background:#f2c230;border-color:#f2c230;color:#13241b}button.alt[data-end]{background:#c62f2f;border-color:#c62f2f;color:#fff}
 [hidden]{display:none!important}
 </style></head><body><main>
 <nav><button data-tab="0">Start</button><button data-tab="3">Aktuelles Training</button><button data-tab="1">Mein Profil</button><button data-tab="2">Fußball</button></nav>
@@ -88,7 +89,7 @@ if(+p.level===0)n=Math.min(n,3);
 if(p.phase==='Laufende Saison')n=Math.min(n,3);
 n=Math.max(0,Math.min(n,6-fix.size));
 if(!$('ev').hidden&&p.evdate){
-const w=Math.ceil((new Date(p.evdate)-new Date())/6048e5);
+const w=Math.ceil((new Date(p.evdate)-new Date())/6048e5)-(wo||0);
 if(w<0)notes.push('Das Eventdatum liegt in der Vergangenheit.');
 else{const s=w<=1?['Entlastungswoche',.5]:w<=4?['Spezifische Phase',1.1]:w<=12?['Aufbauphase',1]:['Grundlagenphase',.9];f*=s[1];notes.push(`Noch ${w} Woche(n) bis zum Event: ${s[0]}.`);
 if(goals.some(g=>/marathon/i.test(g))&&w<(goals.includes('Marathon')?16:10))notes.push('Die Zeit ist knapp. Steigere vorsichtig und prüfe, ob das Ziel realistisch ist.')}}
@@ -112,19 +113,20 @@ if(done<n)notes.push('Wegen deiner Spieltage passen nicht alle Einheiten sinnvol
 if(p.phase==='Laufende Saison')notes.push('In der Saison hat Erholung Vorrang: Umfang moderat halten.');
 if(tr.length+ma.length>5)notes.push('Sehr volle Fußballwoche: Plane mindestens einen freien Tag ein.');
 const heute=new Date(),h0=(heute.getDay()+6)%7;
-out.innerHTML='<h2>Deine Woche</h2>'+D.map((d,i)=>{
-const dat=new Date(heute);dat.setDate(heute.getDate()-h0+i);const tag=dat.toLocaleDateString('de-DE');
+const Q=wo?[]:PL;
+out.innerHTML=`<h2>${wo?'Nächste Woche':'Deine Woche'}</h2><button class="alt" data-woche>${wo?'‹ Zurück zu dieser Woche':'Nächste Woche ansehen ›'}</button>`+D.map((d,i)=>{
+const dat=new Date(heute);dat.setDate(heute.getDate()-h0+i+(wo?7:0));const tag=dat.toLocaleDateString('de-DE');
 let t='Ruhetag',i2='Erholen, Spazierengehen ist okay',fb='';
 if(ma.includes(i)){t='Fußballspiel';i2='Gut aufwärmen, danach locker auslaufen';fb=' fb'}
 else if(tr.includes(i)){t='Fußballtraining';i2='Zählt als deine Belastung für heute';fb=' fb'}
 else if(week[i]){const s=week[i];t=`${s[0]}, ${Math.round(s[2]*f/5)*5} Min.`;i2=s[1]}
 const n=log.filter(x=>x.d===tag).length;
-PL[i]=null;const kt=kater[tag]||[];
-if(!fb&&week[i]){const a=angepasst([week[i][0],week[i][1],Math.round(week[i][2]*f/5)*5],kt);PL[i]=a;t=`${a[0]}, ${a[2]} Min.`;i2=a[1]}
+Q[i]=null;const kt=kater[tag]||[];
+if(!fb&&week[i]){const a=angepasst([week[i][0],week[i][1],Math.round(week[i][2]*f/5)*5],kt);Q[i]=a;t=`${a[0]}, ${a[2]} Min.`;i2=a[1]}
 if(kt.length)i2+=` · Muskelkater: ${kt.join(', ')}`;
-if(PL[i]&&/Hyrox|Koppel/.test(PL[i][0])){PL[i][2]=phasen(PL[i]).reduce((a,x)=>a+x[1],0);t=`${PL[i][0]}, ${PL[i][2]} Min.`}
-if(i<h0&&fest[tag]){({t,i2,fb,p:PL[i]}=fest[tag])}else{fest[tag]={t,i2,fb,p:PL[i]};try{localStorage.setItem('fest',JSON.stringify(fest))}catch(x){}}
-return `<div class="day${fb}${i<h0?' past':i===h0?' now':''}" role="button" tabindex="0" data-tag="${tag}"><b>${d}<small>${dat.getDate()}.${dat.getMonth()+1}.</small></b><div>${t}<small>${i2}</small>${n?`<small>✓ ${n} Training(s) protokolliert</small>`:''}</div></div><div></div>`}).join('')+notes.map(x=>`<p class="note">${x}</p>`).join('')+'<p class="note">Bei Schmerzen, Schwindel oder Vorerkrankungen erst ärztlich abklären. Steigere Umfang und Gewichte langsam.</p>'}
+if(Q[i]&&/Hyrox|Koppel/.test(Q[i][0])){Q[i][2]=phasen(Q[i]).reduce((a,x)=>a+x[1],0);t=`${Q[i][0]}, ${Q[i][2]} Min.`}
+if(wo){}else if(i<h0&&fest[tag]){({t,i2,fb,p:Q[i]}=fest[tag])}else{fest[tag]={t,i2,fb,p:Q[i]};try{localStorage.setItem('fest',JSON.stringify(fest))}catch(x){}}
+return `<div class="day${fb}${wo?'':i<h0?' past':i===h0?' now':''}" role="button" tabindex="0" data-tag="${tag}"><b>${d}<small>${dat.getDate()}.${dat.getMonth()+1}.</small></b><div>${t}<small>${i2}</small>${n?`<small>✓ ${n} Training(s) protokolliert</small>`:''}</div></div><div></div>`}).join('')+notes.map(x=>`<p class="note">${x}</p>`).join('')+'<p class="note">Bei Schmerzen, Schwindel oder Vorerkrankungen erst ärztlich abklären. Steigere Umfang und Gewichte langsam.</p>'}
 
 const say=t=>$('msg').textContent=t;
 $('share').onclick=async()=>{
@@ -283,7 +285,7 @@ setInterval(()=>{if(!akt||!akt.ph||!akt.t0||!akt.ph[akt.i])return;let neuePhase=
 while(akt.ph[akt.i+1]&&cur()>=akt.ph[akt.i][1]*6e4){const rest=cur()-akt.ph[akt.i][1]*6e4;akt.sum=(akt.sum||0)+akt.ph[akt.i][1]*6e4;akt.i++;akt.el=rest;akt.t0=Date.now();neuePhase=true}
 if(neuePhase){merk();if(seite===3)laufUI()}else if($('uhr')){$('uhr').textContent=ms(Math.max(0,Math.ceil(akt.ph[akt.i][1]*60-cur()/1000)));$('ges').textContent=ms(Math.floor(gesamt()/1000))}},500);
 $('p0').addEventListener('change',e=>e.stopPropagation());
-var seite=0;
+var seite=0,wo=0;
 let wahl=null,frei={g:[],c:false,min:45},mitC=false;
 const GR={'Brust':['brust'],'Rücken':['ruder','zug'],'Schultern':['schulter'],'Arme':['bizeps','trizeps'],'Beine':['beuge','lunge'],'Po & Beinrückseite':['heben'],'Bauch':['bauch']};
 const cz=t=>t.c?`Cardio: ${t.c.a}, ${t.c.min} Min.`:'';
@@ -330,8 +332,12 @@ function gewicht(){const e=$('gw');if(e&&akt)e.textContent=zahl(akt.w.kg+(akt.ha
 const neu=(n,extra)=>{akt={n,i:0,v:null,ex:[],w:{},d:sel.tag,...extra};wahl=null;seite=3;markNav()};
 $('p0').addEventListener('click',e=>{
 const b=e.target.closest('button'),tag=e.target.closest('.day');
-if(!b){if(tag){const z=tag.nextElementSibling,l=log.filter(x=>x.d===tag.dataset.tag);const i=[...$('plan').querySelectorAll('.day')].indexOf(tag);z.innerHTML=z.innerHTML?'':(l.map(karte).join('')||'<p class="note">Kein Training protokolliert.</p>')+(i<=jetzt().i&&!akt?`<button data-day="${i}" data-datum="${tag.dataset.tag}">Training für diesen Tag starten</button>`:'')}return}
+if(!b){if(tag&&!wo){const z=tag.nextElementSibling,l=log.filter(x=>x.d===tag.dataset.tag);const i=[...$('plan').querySelectorAll('.day')].indexOf(tag);z.innerHTML=z.innerHTML?'':(l.map(karte).join('')||'<p class="note">Kein Training protokolliert.</p>')+(i<=jetzt().i?`<button data-day="${i}" data-datum="${tag.dataset.tag}"${akt?' data-beenden>Aktuelles Training beenden und dieses starten':'>Training für diesen Tag starten'}</button>`:'')}return}
 const d=b.dataset;let fertig,hoch=false;
+if('beenden'in d&&akt){
+if(akt.ph){const sec=Math.round(gesamt()/1000);if(sec)log.push({d:akt.d,n:akt.n,ex:[],run:{sec,km:0,hr:0,g:'–',art:'nicht bewertet'}})}
+else if(akt.ex.length||akt.c)log.push({d:akt.d,n:akt.n,ex:akt.ex,c:akt.c});
+akt=null}
 if('del'in d){if(!d.sicher){d.sicher=1;b.textContent='Wirklich löschen?';return}log.splice(+d.del,1)}
 else if(d.step){const r=b.parentNode.querySelector('.rad');r.scrollTop=(Math.round(r.scrollTop/36)+ +d.step)*36;return}
 else if('half'in d){akt.half=!akt.half;b.classList.toggle('on');gewicht();merk();return}
@@ -349,6 +355,7 @@ if(!sec||(istLauf(akt.n)&&!km)){$('gm').textContent='Bitte Dauer und Strecke ein
 fertig={d:akt.d,n:akt.n,ex:[],run:{sec,km,hr,g:d.e,art:art(hr,d.e)}};log.push(fertig);akt=null;hoch=true}
 else if('splits'in d){const t=log[+d.splits],box=b.parentNode;if(!box.querySelector('input')){b.insertAdjacentHTML('beforebegin',Array.from({length:Math.ceil(t.run.km)},(_,i)=>`<label>km ${i+1} (Min:Sek)<input data-split placeholder="5:30" value="${(t.run.splits||[])[i]||''}"></label>`).join(''));b.textContent='Splits speichern';return}
 const v=[...box.querySelectorAll('[data-split]')].map(x=>x.value.trim().replace(/[.,]/,':'));if(v.some(x=>x&&!/^\d{1,2}:[0-5]\d$/.test(x))){b.textContent='Format Min:Sek, z. B. 5:30';return}t.run.splits=v}
+else if('woche'in d)wo=wo?0:1;
 else if('zurueck'in d)tab(3);
 else if('zufrei'in d)wahl='frei';
 else if('mitc'in d)mitC=!mitC;
@@ -374,7 +381,7 @@ if(fertig&&fertig.ex)$('gym').insertAdjacentHTML('beforeend',`<h2>Geschafft: ${f
 if(hoch)scrollTo(0,0)});
 $('p0').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.day'))e.target.click()});
 const markNav=()=>document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',+b.dataset.tab===seite));
-const tab=n=>{seite=n;wahl=null;$('p0').hidden=n!==0&&n!==3;$('p1').hidden=n!==1;$('p2').hidden=n!==2;markNav();if(n===0||n===3){woche();zeig()}};
+const tab=n=>{seite=n;wahl=null;wo=0;$('p0').hidden=n!==0&&n!==3;$('p1').hidden=n!==1;$('p2').hidden=n!==2;markNav();if(n===0||n===3){woche();zeig()}};
 document.querySelector('nav').onclick=e=>{const t=e.target.dataset.tab;if(t)tab(+t)};
 if(akt&&!akt.w){akt.v=null;akt.w={cm:20}}
 tab(akt?3:0);
