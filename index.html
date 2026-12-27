@@ -25,7 +25,7 @@ button.alt{background:none;color:var(--acc)}
 .day{display:grid;grid-template-columns:2.5rem 1fr;gap:.5rem;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.7rem;margin:.4rem 0}
 .day.fb{border-left:6px solid var(--ball)}.day small{display:block;color:var(--muted)}
 .note{border-left:4px solid var(--ball);padding-left:.7rem}
-nav button{font-size:.85rem}nav{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}nav button,.pick button{margin:0;padding:.6rem 0}
+nav button{font-size:.85rem}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}nav button,.pick button{margin:0;padding:.6rem 0}
 .pick{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}.kg{max-height:10rem;overflow:auto;position:relative}
 .pick button,nav button{background:var(--card);color:var(--ink);border:1px solid var(--line)}.pick button.on,nav button.on,.half.on{background:var(--acc);color:var(--on)}
 .day.past{opacity:.5}.day.now{border:2px solid var(--acc)}.day{cursor:pointer}
@@ -35,9 +35,9 @@ button.alt[data-go="frei"]{background:rgba(47,111,176,.14);border-color:#5b87b5;
 .note.rot{border-left-color:#d32f2f;background:rgba(211,47,47,.13);padding:.6rem}.note.orange{border-left-color:#ef7d00;background:rgba(239,125,0,.13);padding:.6rem}nav button{font-size:.75rem!important}
 [hidden]{display:none!important}
 </style></head><body><main>
-<nav><button data-tab="0">Start</button><button data-tab="3">Aktuelles Training</button><button data-tab="1">Mein Profil</button><button data-tab="2">Fußball</button><button data-tab="4">Werte</button></nav>
+<nav><button data-tab="0">Start</button><button data-tab="3">Aktuelles Training</button><button data-tab="1">Mein Profil</button><button data-tab="2">Fußball</button></nav>
 <div id="p0"><div id="gym"></div><section id="plan"></section><div id="hist"></div><p class="note rot">Bei Schmerzen, Schwindel oder Vorerkrankungen erst ärztlich abklären. Steigere Umfang und Gewichte langsam.</p></div>
-<div id="p1" hidden><h2>Mein Profil</h2><label>Name<input id="name"></label>
+<div id="p1" hidden><h2>Mein Profil</h2><button class="alt" id="wbtn" type="button">Werte anzeigen</button><div id="p4" hidden></div><label>Name<input id="name"></label>
 <label>Alter<input id="age" type="number" inputmode="numeric" min="10" max="99"></label>
 <label>Fitnesslevel<select id="level"><option value="0">Einsteiger</option><option value="0.5">Leicht fortgeschritten</option><option value="1" selected>Fortgeschritten</option><option value="2">Sehr erfahren</option></select></label>
 <label>Zusätzliche Einheiten pro Woche (ohne Fußball)<select id="count"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option></select></label>
@@ -52,7 +52,7 @@ button.alt[data-go="frei"]{background:rgba(47,111,176,.14);border-color:#5b87b5;
 <div id="p2" hidden><h2>Fußball: aktueller Stand</h2><label>Aktuelle Phase<select id="phase"><option>Laufende Saison</option><option>Vorbereitung</option><option>Pause</option></select></label>
 <div id="fussball"><label>Training</label><div class="days" id="train"></div><label>Spiel</label><div class="days" id="match"></div></div>
 </div>
-<div id="p4" hidden></div></main><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+</main><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
 const $=id=>document.getElementById(id),D=['Mo','Di','Mi','Do','Fr','Sa','So'],F=['split','name','age','level','count','phase','goal','evname','evdate','kg','cm'];
 for(const k of ['train','match'])$(k).innerHTML=D.map((d,i)=>`<label><input type="checkbox" value="${i}"><span>${d}</span></label>`).join('');
 const ZIELE=['Allgemein fit werden','Muskelaufbau','Abnehmen','Ausdauer verbessern','Halbmarathon','Marathon','Triathlon','Hyrox','Anderes Event'];
@@ -439,8 +439,11 @@ if(d.weg){if(!d.sicher){d.sicher=1;b.textContent='Wirklich löschen?';return}(d.
 else if(d.neu==='vo2'){const v=+$('vv').value,t=$('vd').value;if(!t||v<10||v>95){b.textContent='Bitte Datum und Wert (10–95) eingeben';return}vo2.push({d:t,v});vo2.sort(nach)}
 else{const w={};MASSE.forEach((m,i)=>{const v=+$('u'+i).value;if(v>0&&v<300)w[m]=v});const t=$('ud').value;if(!t||!Object.keys(w).length){b.textContent='Bitte mindestens ein Maß eingeben';return}umf.push({d:t,w});umf.sort(nach)}
 lager();werte()});
+function zeigeWerte(an){$('p4').hidden=!an;$('wbtn').textContent=an?'Werte ausblenden':'Werte anzeigen';if(an)werte()}
+$('wbtn').onclick=()=>zeigeWerte($('p4').hidden);
+$('goals').addEventListener('change',()=>{if(!$('p4').hidden)werte()});
 const markNav=()=>document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',+b.dataset.tab===seite));
-const tab=n=>{seite=n;wahl=null;zv=zn=false;$('p0').hidden=n!==0&&n!==3;$('p1').hidden=n!==1;$('p2').hidden=n!==2;$('p4').hidden=n!==4;markNav();if(n===4)werte();if(n===0||n===3){woche();zeig()}};
+const tab=n=>{seite=n;wahl=null;zv=zn=false;$('p0').hidden=n!==0&&n!==3;$('p1').hidden=n!==1;$('p2').hidden=n!==2;zeigeWerte(false);markNav();if(n===0||n===3){woche();zeig()}};
 document.querySelector('nav').onclick=e=>{const t=e.target.dataset.tab;if(t)tab(+t)};
 if(akt&&!akt.w){akt.v=null;akt.w={cm:20}}
 tab(akt?3:0);
