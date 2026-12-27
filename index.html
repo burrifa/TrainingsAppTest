@@ -33,17 +33,18 @@ nav button{font-size:.85rem}nav{display:grid;grid-template-columns:repeat(4,1fr)
 button.alt[data-skip]{background:#f2c230;border-color:#f2c230;color:#13241b}button.alt[data-end]{background:#c62f2f;border-color:#c62f2f;color:#fff}
 button.alt[data-go="frei"]{background:rgba(47,111,176,.14);border-color:#5b87b5;color:var(--ink)}button.alt[data-go="kater"]{background:rgba(140,100,170,.14);border-color:#9a7fb0;color:var(--ink)}
 .note.rot{border-left-color:#d32f2f;background:rgba(211,47,47,.13);padding:.6rem}.note.orange{border-left-color:#ef7d00;background:rgba(239,125,0,.13);padding:.6rem}nav button{font-size:.75rem!important}
+.leer{border:2px dashed var(--line);border-radius:8px;padding:1.5rem 1rem;text-align:center;color:var(--muted)}.zr{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}.zr button{margin:0;padding:.4rem 0}
 [hidden]{display:none!important}
 </style></head><body><main>
 <nav><button data-tab="0">Start</button><button data-tab="3">Aktuelles Training</button><button data-tab="1">Mein Profil</button><button data-tab="2">Fußball</button></nav>
 <div id="p0"><div id="gym"></div><section id="plan"></section><div id="hist"></div><p class="note rot">Bei Schmerzen, Schwindel oder Vorerkrankungen erst ärztlich abklären. Steigere Umfang und Gewichte langsam.</p></div>
-<div id="p1" hidden><h2>Mein Profil</h2><button class="alt" id="wbtn" type="button">Werte anzeigen</button><div id="p4" hidden></div><label>Name<input id="name"></label>
+<div id="p1" hidden><h2>Mein Profil</h2><label>Name<input id="name"></label>
 <label>Alter<input id="age" type="number" inputmode="numeric" min="10" max="99"></label>
 <label>Fitnesslevel<select id="level"><option value="0">Einsteiger</option><option value="0.5">Leicht fortgeschritten</option><option value="1" selected>Fortgeschritten</option><option value="2">Sehr erfahren</option></select></label>
 <label>Zusätzliche Einheiten pro Woche (ohne Fußball)<select id="count"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option></select></label>
 <h2>Ziel</h2>
 <p>Deine Ziele (mehrere möglich)</p><div id="goals"></div><input type="hidden" id="goal" value="Allgemein fit werden"><label>Kraft-Split<select id="split"><option>Ganzkörper</option><option>Ober-/Unterkörper</option><option>Push/Pull/Beine</option></select></label><div id="ev"><label>Name des Events<input id="evname"></label><label>Datum<input id="evdate" type="date"></label></div>
-<div id="body"><label>Gewicht in kg (freiwillig)<input id="kg" type="number" inputmode="decimal"></label><label>Größe in cm (freiwillig)<input id="cm" type="number" inputmode="numeric"></label></div>
+<div id="body"><label>Gewicht in kg (freiwillig)<input id="kg" type="number" inputmode="decimal"></label><label>Größe in cm (freiwillig)<input id="cm" type="number" inputmode="numeric"></label></div><div id="kgfrage"></div><button class="alt" id="wbtn" type="button">Werte anzeigen</button><div id="p4" hidden></div>
 <h2>Profil teilen</h2>
 <button class="alt" id="share">Profil senden</button><button class="alt" id="load">Profil aus Code laden</button>
 <label>Profil-Code<textarea id="code" rows="3" placeholder="Code hier einfügen"></textarea></label>
@@ -61,7 +62,7 @@ $('goals').addEventListener('change',()=>{$('goal').value=[...$('goals').querySe
 const picked=k=>[...$(k).querySelectorAll(':checked')].map(x=>+x.value);
 const read=()=>({...Object.fromEntries(F.map(k=>[k,$(k).value])),train:picked('train'),match:picked('match')});
 function fill(p){F.forEach(k=>{if(typeof p[k]==='string')$(k).value=p[k]});for(const k of ['train','match'])$(k).querySelectorAll('input').forEach(x=>x.checked=(p[k]||[]).includes(+x.value));$('goals').querySelectorAll('input').forEach(x=>x.checked=$('goal').value.split('|').includes(x.value));toggle()}
-function toggle(){const g=$('goal').value;$('fussball').hidden=$('phase').value==='Pause';$('ev').hidden=!/marathon|Triathlon|Hyrox|Event/i.test(g);$('body').hidden=!/Abnehmen|Muskel/.test(g)}
+function toggle(){const g=$('goal').value;$('fussball').hidden=$('phase').value==='Pause';$('ev').hidden=!/marathon|Triathlon|Hyrox|Event/i.test(g);$('body').hidden=false}
 const save=()=>{try{localStorage.setItem('profil',JSON.stringify(read()))}catch(e){}};
 document.addEventListener('change',()=>{toggle();save();woche()});
 
@@ -416,26 +417,48 @@ merk();woche();zeig();
 if(fertig&&fertig.ex)$('gym').insertAdjacentHTML('beforeend',`<h2>Geschafft: ${fertig.n}</h2><p class="note">${alle(fertig)||'Nichts gespeichert.'}</p>`);
 if(hoch)scrollTo(0,0)});
 $('p0').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.day'))e.target.click()});
-const MASSE=['Taille','Hüfte','Brust','Oberschenkel','Oberarm','Wade'];
-let vo2=hol('vo2',[]),umf=hol('umfang',[]),geschlecht=hol('geschlecht','');
-const lager=()=>{try{localStorage.setItem('vo2',JSON.stringify(vo2));localStorage.setItem('umfang',JSON.stringify(umf));localStorage.setItem('geschlecht',JSON.stringify(geschlecht))}catch(e){alert('Speichern nicht möglich.')}};
+const MASSE=['Taille','Bauch','Hüfte','Brust',...['Oberschenkel','Oberarm','Wade'].flatMap(m=>[m+' links',m+' rechts'])];
+let vo2=hol('vo2',[]),umf=hol('umfang',[]),gew=hol('gewicht',[]),mass='Taille',zr={},geschlecht=hol('geschlecht','');
+const lager=()=>{try{localStorage.setItem('vo2',JSON.stringify(vo2));localStorage.setItem('gewicht',JSON.stringify(gew));localStorage.setItem('umfang',JSON.stringify(umf));localStorage.setItem('geschlecht',JSON.stringify(geschlecht))}catch(e){alert('Speichern nicht möglich.')}};
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,datum=x=>x.split('-').reverse().join('.');
 const diff=x=>(x>0?'+':'')+zahl(Math.round(x*10)/10);
 function faellig(l){if(!l.length)return'';const d=new Date(l.at(-1).d+'T12:00');d.setDate(d.getDate()+28);return d<=new Date()?'<p class="note orange">Ein neuer Eintrag ist jetzt sinnvoll.</p>':`<p class="note">Nächster sinnvoller Eintrag: ${datum(iso(d))}</p>`}
+function vo2Band(){const a=+$('age').value;if(!(a>=18)||!geschlecht)return null;const g={m:[[42,46],[40,44],[37,42],[34,39],[31,36]],w:[[35,39],[33,37],[31,35],[28,32],[25,29]]};return g[geschlecht][Math.max(0,Math.min(4,Math.floor(a/10)-2))]}
 function bewerte(v){const a=+$('age').value;if(!a||!geschlecht)return'ohne Bewertung (Alter und Vergleichsgruppe fehlen)';if(a<18)return'ohne Bewertung (Richtwerte gelten für Erwachsene)';
 const g={m:[[36,42,46,52],[34,40,44,50],[32,37,42,48],[29,34,39,45],[25,31,36,42]],w:[[30,35,39,45],[28,33,37,43],[26,31,35,41],[24,28,32,37],[21,25,29,34]]}[geschlecht][Math.max(0,Math.min(4,Math.floor(a/10)-2))];
 return['deutlich ausbaufähig','sollte besser sein','in Ordnung','gut','sehr gut'][g.filter(x=>v>=x).length]}
+function umfGraf(){const pts=umf.filter(x=>x.w[mass]).map(x=>({d:x.d,v:x.w[mass]})),cm=+$('cm').value;
+if(mass==='Taille'&&cm>100&&+$('age').value>=18)return graf('umf',pts,[.4*cm,.5*cm],'Günstiger Bereich nach Größe (Taille 40–50 % der Körpergröße).','cm');
+const m=pts.reduce((a,x)=>a+x.v,0)/pts.length,sd=Math.sqrt(pts.reduce((a,x)=>a+(x.v-m)**2,0)/pts.length);
+return graf('umf',pts,pts.length>2?[m-sd,m+sd]:null,'Dein persönlicher Durchschnittsbereich über alle Messungen. Einen sinnvollen Richtwert nach Größe gibt es hier nicht.','cm')}
 const loesch=(art,i)=>`<button class="alt" data-weg="${art}" data-i="${i}">Löschen</button>`;
 const feld=(id,t)=>`<label>${t}<input id="${id}" type="number" inputmode="decimal" step="0.1" min="0"></label>`;
-function werte(){let h='';const heute=iso(new Date());
-if($('goal').value.includes('Ausdauer verbessern')){h+='<h2>VO2max-Tagebuch</h2><p>Trag den Wert etwa <b>alle 4 Wochen</b> ein, am besten aus derselben Quelle (z. B. deiner Sportuhr). Einzelne Werte schwanken, Trends zeigen sich meist erst nach 6–8 Wochen.</p><label>Vergleichsgruppe<select id="sex"><option value="">bitte wählen</option><option value="m">Männer</option><option value="w">Frauen</option></select></label>'+`<label>Datum<input id="vd" type="date" value="${heute}" max="${heute}"></label>`+feld('vv',vo2.length?'VO2max (ml/kg/min)':'Startwert VO2max (ml/kg/min)')+'<button data-neu="vo2">Wert speichern</button>'+faellig(vo2);
+function graf(key,pts,band,text,e){
+if(pts.length<3)return`<div class="leer">📈 Noch ${3-pts.length} ${3-pts.length===1?'Eintrag':'Einträge'}, dann erscheint hier dein Verlauf. Am aussagekräftigsten ist er mit Werten über mehrere Wochen.</div>`;
+const r=zr[key]||'Alle',tage={'1M':31,'3M':92,'6M':183,'1J':366,'Alle':1e5}[r],t=x=>new Date(x.d+'T12:00').getTime(),v=pts.filter(x=>Date.now()-t(x)<=tage*864e5);
+let h='<div class="zr">'+['1M','3M','6M','1J','Alle'].map(z=>chip(z===r,`data-zr="${key}|${z}"`,z)).join('')+'</div>';
+if(v.length<2)return h+'<div class="leer">In diesem Zeitraum gibt es zu wenige Werte. Wähle einen längeren.</div>';
+const ys=[...v.map(x=>x.v),...(band||[])];let lo=Math.min(...ys),hi=Math.max(...ys);const rand=(hi-lo)*.1||1;lo-=rand;hi+=rand;
+const t0=t(v[0]),dt=t(v.at(-1))-t0||1,X=x=>36+(t(x)-t0)/dt*276,Y=y=>140-(y-lo)/(hi-lo)*130,n=y=>zahl(Math.round(y*10)/10);
+return h+`<svg viewBox="0 0 320 162" style="width:100%" role="img" aria-label="Verlauf">${band?`<rect x="36" y="${Y(band[1])}" width="276" height="${Y(band[0])-Y(band[1])}" fill="#3a9d6a" opacity=".22"/>`:''}<path d="M36 10V140H312" fill="none" stroke="var(--line)"/><polyline points="${v.map(x=>X(x)+','+Y(x.v)).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2.5"/>${v.map(x=>`<circle cx="${X(x)}" cy="${Y(x.v)}" r="3.5" fill="var(--acc)"/>`).join('')}<g fill="var(--muted)" font-size="10"><text x="2" y="14">${n(hi)}</text><text x="2" y="140">${n(lo)}</text><text x="36" y="156">${datum(v[0].d)}</text><text x="312" y="156" text-anchor="end">${datum(v.at(-1).d)}</text></g></svg><p>Veränderung im Zeitraum: <b>${diff(v.at(-1).v-v[0].v)} ${e}</b><br><small>${band?'<span style="color:#3a9d6a">■</span> ':''}${text}</small></p>`}
+function uebernehmen(){if(gew.length){$('kg').value=String(gew.at(-1).v);save()}}
+function gewichtEintrag(d,v){gew=gew.filter(x=>x.d!==d);gew.push({d,v});gew.sort((a,b)=>a.d.localeCompare(b.d));lager();uebernehmen()}
+$('kg').addEventListener('change',()=>{const neu=$('kg').value,alt=hol('profil',{}).kg||'';if(!alt||neu===alt||!+neu)return;$('kg').value=alt;
+$('kgfrage').innerHTML=`<p class="note orange">Gewicht wirklich von ${zahl(alt)} auf ${zahl(neu)} kg überschreiben? Der Wert wird auch als heutiger Eintrag im Tracking gespeichert.<br><button data-ja="${neu}">Ja, überschreiben</button><button class="alt" data-nein>Abbrechen</button></p>`});
+$('kgfrage').onclick=e=>{const d=e.target.dataset;if(d.ja){$('kg').value=d.ja;save();gewichtEintrag(iso(new Date()),+d.ja);if(!$('p4').hidden)werte()}if(d.ja||'nein'in d)$('kgfrage').innerHTML=''};
+function werte(){let h='';const heute=iso(new Date()),cm=+$('cm').value,erw=+$('age').value>=18,gross=cm>100&&cm<250;
+h+='<h2>Gewicht</h2>'+graf('gew',gew,erw&&gross?[18.5*(cm/100)**2,24.9*(cm/100)**2]:null,erw&&gross?'Normalbereich nach Größe (BMI 18,5–24,9). Bei viel Muskelmasse nur bedingt aussagekräftig.':'Für den Normalbereich braucht es Größe und ein Alter ab 18.','kg')+'<p>Wiege dich etwa 1× pro Woche, morgens unter gleichen Bedingungen.</p>'+`<label>Datum<input id="gd" type="date" value="${heute}" max="${heute}"></label>`+feld('gv','Gewicht (kg)')+'<button data-neu="gew">Gewicht speichern</button>'+(gew.length?'<details><summary>Alle Gewichtseinträge</summary>'+gew.map((e,i)=>`<p>${datum(e.d)}: ${zahl(e.v)} kg ${loesch('gew',i)}</p>`).reverse().join('')+'</details>':'');
+if($('goal').value.includes('Ausdauer verbessern')){h+='<h2>VO2max-Tagebuch</h2>'+graf('vo2',vo2,vo2Band(),vo2Band()?'Durchschnittsbereich für dein Alter (grober Richtwert).':'Für den Durchschnittsbereich braucht es Vergleichsgruppe und ein Alter ab 18.','ml/kg/min')+'<p>Trag den Wert etwa <b>alle 4 Wochen</b> ein, am besten aus derselben Quelle (z. B. deiner Sportuhr). Einzelne Werte schwanken, Trends zeigen sich meist erst nach 6–8 Wochen.</p><label>Vergleichsgruppe<select id="sex"><option value="">bitte wählen</option><option value="m">Männer</option><option value="w">Frauen</option></select></label>'+`<label>Datum<input id="vd" type="date" value="${heute}" max="${heute}"></label>`+feld('vv',vo2.length?'VO2max (ml/kg/min)':'Startwert VO2max (ml/kg/min)')+'<button data-neu="vo2">Wert speichern</button>'+faellig(vo2);
 h+=vo2.map((e,i)=>`<p class="note"><b>${datum(e.d)}: ${zahl(e.v)}</b> · ${bewerte(e.v)}${i?` · ${diff(e.v-vo2[0].v)} seit Start`:' · Startwert'}<br>${loesch('vo2',i)}</p>`).reverse().join('')+'<p><small>Die Bewertung ist eine grobe Orientierung nach Alter, keine medizinische Einschätzung.</small></p>'}
-h+='<h2>Körperumfänge</h2><p>Etwa <b>alle 4 Wochen</b> messen: morgens vor dem Essen, entspannt, immer an derselben Stelle und Körperseite, Band anliegend ohne einzuschnüren. Leere Felder sind okay.</p>'+`<label>Datum<input id="ud" type="date" value="${heute}" max="${heute}"></label>`+MASSE.map((m,i)=>feld('u'+i,m+' (cm)')).join('')+'<button data-neu="umf">Umfänge speichern</button>'+faellig(umf);
-h+=umf.map((e,i)=>`<p class="note"><b>${datum(e.d)}</b><br>${MASSE.filter(m=>e.w[m]).map(m=>{const start=umf.find(x=>x.w[m]);return`${m}: ${zahl(e.w[m])} cm${start!==e?` (${diff(e.w[m]-start.w[m])})`:''}`}).join('<br>')}<br>${loesch('umf',i)}</p>`).reverse().join('');
+h+='<h2>Körperumfänge</h2><p>Etwa <b>alle 4 Wochen</b> messen: morgens vor dem Essen, entspannt, immer an derselben Stelle (Taille an der schmalsten Stelle, Bauch auf Höhe des Nabels), Band anliegend ohne einzuschnüren. Leere Felder sind okay.</p>'+MASSE.map(m=>chip(m===mass,`data-mass="${m}"`,m)).join('')+umfGraf()+`<label>Datum<input id="ud" type="date" value="${heute}" max="${heute}"></label>`+MASSE.map((m,i)=>feld('u'+i,m+' (cm)')).join('')+'<button data-neu="umf">Umfänge speichern</button>'+faellig(umf);
+h+=umf.map((e,i)=>`<p class="note"><b>${datum(e.d)}</b><br>${[...MASSE,'Oberschenkel','Oberarm','Wade'].filter(m=>e.w[m]).map(m=>{const start=umf.find(x=>x.w[m]);return`${m}: ${zahl(e.w[m])} cm${start!==e?` (${diff(e.w[m]-start.w[m])})`:''}`}).join('<br>')}<br>${loesch('umf',i)}</p>`).reverse().join('');
 $('p4').innerHTML=h;if($('sex'))$('sex').value=geschlecht}
 $('p4').addEventListener('change',e=>{e.stopPropagation();if(e.target.id==='sex'){geschlecht=e.target.value;lager();werte()}});
 $('p4').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,nach=(a,b)=>a.d.localeCompare(b.d);
-if(d.weg){if(!d.sicher){d.sicher=1;b.textContent='Wirklich löschen?';return}(d.weg==='vo2'?vo2:umf).splice(+d.i,1)}
+if(d.zr){const[k,r]=d.zr.split('|');zr[k]=r;werte();return}
+if(d.mass){mass=d.mass;werte();return}
+if(d.neu==='gew'){const v=+$('gv').value,t=$('gd').value;if(!t||v<25||v>300){b.textContent='Bitte Datum und Gewicht eingeben';return}gewichtEintrag(t,v);werte();return}
+if(d.weg){if(!d.sicher){d.sicher=1;b.textContent='Wirklich löschen?';return}({vo2,gew,umf})[d.weg].splice(+d.i,1);if(d.weg==='gew')uebernehmen()}
 else if(d.neu==='vo2'){const v=+$('vv').value,t=$('vd').value;if(!t||v<10||v>95){b.textContent='Bitte Datum und Wert (10–95) eingeben';return}vo2.push({d:t,v});vo2.sort(nach)}
 else{const w={};MASSE.forEach((m,i)=>{const v=+$('u'+i).value;if(v>0&&v<300)w[m]=v});const t=$('ud').value;if(!t||!Object.keys(w).length){b.textContent='Bitte mindestens ein Maß eingeben';return}umf.push({d:t,w});umf.sort(nach)}
 lager();werte()});
