@@ -37,7 +37,7 @@ button.alt[data-go="frei"]{background:rgba(47,111,176,.14);border-color:#5b87b5;
 [hidden]{display:none!important}
 </style></head><body><main>
 <nav><button data-tab="0">Start</button><button data-tab="3">Aktuelles Training</button><button data-tab="1">Mein Profil</button><button data-tab="2">Fußball</button></nav>
-<div id="aus"><p class="note" style="display:flex;align-items:center;gap:.5rem"><span id="austext" style="flex:1">Fitness Poing: wird geladen …</span><button class="alt" id="ausneu" aria-label="Auslastung aktualisieren" style="margin:0;font-size:1.3rem;padding:.2rem .8rem">↻</button></p><details id="ausein" hidden><summary>Direkte Anzeige einrichten</summary><label>Adresse deines Cloudflare Workers<input id="ausurl" type="url" placeholder="https://…workers.dev"></label></details></div>
+<div id="aus"><p style="display:flex;align-items:center;margin:.5rem 0"><b style="flex:1">Auslastung (Now Fit Poing)</b><button class="alt" id="ausneu" aria-label="Auslastung aktualisieren" style="margin:0;font-size:1.3rem;padding:.1rem .8rem">↻</button></p><div id="ausbox" style="height:200px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff"><iframe id="ausframe" title="NowFit Studioauslastung" style="width:100%;height:900px;border:0"></iframe></div><small><a href="https://nowfit.memberarea.club/CheckinCounter/GetClubsCheckinCounterPage" target="_blank" rel="noopener" style="color:var(--acc)">Nichts zu sehen? Seite öffnen</a></small></div>
 <div id="p0"><div id="gym"></div><section id="plan"></section><div id="hist"></div><p class="note rot">Bei Schmerzen, Schwindel oder Vorerkrankungen erst ärztlich abklären. Steigere Umfang und Gewichte langsam.</p></div>
 <div id="p1" hidden><h2>Mein Profil</h2><label>Name<input id="name"></label>
 <label>Alter<input id="age" type="number" inputmode="numeric" min="10" max="99"></label>
@@ -124,11 +124,14 @@ if(ma.includes(i)){t='Fußballspiel';i2='Gut aufwärmen, danach locker auslaufen
 else if(tr.includes(i)){t='Fußballtraining';i2='Zählt als deine Belastung für heute';fb=' fb'}
 const n=log.filter(x=>x.d===tag).length;
 const kt=kater[tag]||[],E=week[i].map(x=>{const a=angepasst([x[0],x[1],Math.round(x[2]*f/5)*5],kt);if(/Hyrox|Koppel/.test(a[0]))a[2]=phasen(a).reduce((c,y)=>c+y[1],0);return a});
+if(!wo){const F=folgen(i,tag,E);if(F!==E){E.length=0;E.push(...F)}}if(aus[tag])E.length=0;
 Q[i]=E[0]||null;Q2[i]=E[1]||null;
 let z=E.map(a=>[`${a[0]}, ${a[2]} Min.`,a[1]]);if(fb)z.push([t,i2]);
 if(z.length){if(z.length>1)z=z.map((x,j)=>[(j?'Nachmittag: ':'Vormittag: ')+x[0],x[1]]);t=z[0][0];i2=z[0][1]+z.slice(1).map(x=>`</small>${x[0]}<small>${x[1]}`).join('')}
+if(!fb&&!E.length){t='Ruhetag';i2='Erholen, Spazierengehen ist okay'}
 if(kt.length)i2+=` · Muskelkater: ${kt.join(', ')}`;
 if(wo){}else if(i<h0&&fest[tag]){({t,i2,fb,p:Q[i],p2:Q2[i]}=fest[tag])}else{fest[tag]={t,i2,fb,p:Q[i],p2:Q2[i]};try{localStorage.setItem('fest',JSON.stringify(fest))}catch(x){}}
+if(aus[tag]){t='Ausgelassen: '+aus[tag].g;i2=fb?'Fußball ebenfalls ausgelassen':'';Q[i]=null;if(Q2)Q2[i]=null}
 return `<div class="day${fb}${wo?'':i<h0?' past':i===h0?' now':''}" role="button" tabindex="0" data-tag="${tag}" data-jetzt="${i}"><b>${d}<small>${dat.getDate()}.${dat.getMonth()+1}.</small></b><div>${t}<small>${i2}</small>${n?`<small>✓ ${n} Training(s) protokolliert</small>`:''}</div></div><div></div>`}).join('')+notes.map(x=>`<p class="note${/Kein freier Tag|Das ist mehr/.test(x)?' rot':/^Noch \d/.test(x)?'':' orange'}">${x}</p>`).join('')}
 
 const say=t=>$('msg').textContent=t;
@@ -294,6 +297,18 @@ const istL=()=>akt.lauf??istLauf(akt.n);
 const eigeneUI=()=>'<h3>Gespeicherte Pläne</h3>'+(plaene.length?wannChips()+plaene.map(x=>`<p class="note"><b>${x.name}</b><br>${x.ex.map(u=>U[u][0]).join(', ')}<br><button data-pstart="${x.id}">Starten</button><button class="alt" data-pedit="${x.id}">Bearbeiten</button><button class="alt" data-pweg="${x.id}">Löschen</button></p>`).join(''):'<p>Noch kein eigener Plan.</p>')+`<h3>${entwurf.id?'Plan bearbeiten':'Neuer Plan'}</h3><label>Name<input id="pname" value="${entwurf.name}" placeholder="z. B. Mein Montag"></label><p>Übungen in deiner Reihenfolge antippen (je 3 Sätze):</p>`+Object.keys(U).map(u=>{const i=entwurf.ex.indexOf(u);return chip(i>=0,`data-pex="${u}"`,(i>=0?i+1+'. ':'')+U[u][0])}).join('')+'<p><button data-psave style="width:100%">Plan speichern</button></p><p id="pm" role="status"></p>';
 const merkePlaene=()=>{try{localStorage.setItem('plaene',JSON.stringify(plaene))}catch(e){warn='Speichern nicht möglich.'}};
 $('p0').addEventListener('input',e=>{if(e.target.id==='pname')entwurf.name=e.target.value.replace(/[<>&"]/g,'')});
+const einzel=()=>'<h3>Oder einzelne Übungen wählen</h3>'+Object.keys(U).map(u=>{const i=(frei.ex||[]).indexOf(u);return chip(i>=0,`data-fex="${u}"`,(i>=0?i+1+'. ':'')+U[u][0])}).join('')+'<p><button data-exlos style="width:100%">Mit diesen Übungen starten</button></p><p id="em" role="status"></p>';
+function umbau(u){const L=liste(),rest=L.slice(akt.i+1),m=x=>MU[x].split(' '),frisch=Object.keys(U).filter(x=>!L.includes(x)),nah=frisch.filter(x=>m(x).some(y=>m(u).includes(y))),kn=x=>chip(false,`data-mit="${x}"`,U[x][0]);
+return(rest.length?'<p>Gerät belegt?</p><button class="alt" data-spaeter>Später machen</button>'+rest.map((x,k)=>chip(false,`data-nun="${akt.i+1+k}"`,'Jetzt: '+U[x][0])).join(''):'')+`<p>${chip(akt.tausch,'data-tausch','⇄ Übung austauschen')}</p>`+(akt.tausch?'<p>Ähnlich (gleiche Muskeln):</p>'+(nah.map(kn).join('')||'<p><small>Nichts Ähnliches übrig. Oft hilft auch eine andere Variante oben.</small></p>')+'<p>Etwas ganz anderes:</p>'+frisch.filter(x=>!nah.includes(x)).map(kn).join(''):'')}
+let aus=hol('aus',{});
+const GRUND=['Krank','Verletzung / Schmerzen','Muskelkater','Erschöpft / schlecht geschlafen','Unwohl','Keine Zeit','Keine Lust','Reise / Urlaub','Keine Angabe'];
+const merkeAus=()=>{try{localStorage.setItem('aus',JSON.stringify(aus))}catch(e){}};
+const tagVon=j=>{const h=new Date();h.setDate(h.getDate()-(h.getDay()+6)%7+j);return h.toLocaleDateString('de-DE')};
+function folgen(i,tag,E){const leicht=['Lockere Bewegung','Spaziergang, lockeres Rad oder Mobilität, nur wenn du dich gut fühlst',25];
+for(let j=i-1;j>=0;j--){const x=aus[tagVon(j)];if(!x)continue;const d=i-j,g=x.g;
+if(g==='Krank')E=d<=2?[]:E.length?[leicht]:E;else if(/Verletzung/.test(g))E=E.length?[['Schonende Mobilität','Nur schmerzfreie Bewegungen, bei Beschwerden ärztlich abklären',20]]:E;
+else if(d===1&&/Erschöpft|Unwohl/.test(g))E=E.length?[leicht]:E;else if(/Reise/.test(g))E=E.map(a=>a[0].startsWith('Kraft')?['Körpergewicht & Mobilität','Ohne Geräte: Kniebeugen, Liegestütze, Ausfallschritte, Unterarmstütz',25]:a);break}
+for(const x of Object.values(aus))if(x.ziel===tag&&x.e)E=[[x.e[0],'Nachgeholte Einheit',x.g==='Keine Lust'?20:x.e[2]]];return E}
 function laufUI(){$('plan').hidden=$('hist').hidden=true;const x=akt.ph[akt.i],L=istL();
 let h=`<h2>${akt.n}</h2>`;
 if(x&&!akt.i&&!akt.t0&&!akt.el&&!akt.sum)h+=`<p><b>Ablauf, ca. ${summe(akt.ph)} Min.</b></p><ol>${akt.ph.map(y=>`<li>${y[0]}: ${ms(y[1]*60)} Min.</li>`).join('')}</ol>`;
@@ -330,7 +345,7 @@ if(T3&&akt&&akt.ph)return laufUI();
 let h=warn?`<p class="note orange">${warn}</p>`:'',u,fig=false;
 $('hist').innerHTML=log.length?'<details><summary>Alle Trainings</summary>'+[...log].reverse().map(karte).join('')+'</details>':'';
 if(!T3){if(akt)h+='<button data-zurueck style="width:100%">Aktuelles Training fortsetzen</button>';else{
-h+=`<button data-go="plan" style="width:100%">Heutiges Plan-Training starten</button><button class="alt" data-go="frei" style="width:100%">Choose and Train</button><button class="alt" data-go="kater" style="width:100%">Muskelkater-Modus</button><button class="alt" data-go="eigene" style="width:100%">Meine Trainingspläne</button>`;
+h+=`<button data-go="plan" style="width:100%">Heutiges Plan-Training starten</button><button class="alt" data-go="frei" style="width:100%">Choose and Train</button><button class="alt" data-go="kater" style="width:100%">Muskelkater-Modus</button>`;
 if(wahl)h+=`<p class="note">Für ${sel.tag}</p>`;
 const P=planP(),nurPlan=P&&!P[0].startsWith('Kraft');
 if(wahl==='kater')h+='<p>Wo hast du Muskelkater?</p>'+KG.map(n=>chip((kater[sel.tag]||[]).includes(n),`data-kt="${n}"`,n)).join('')+'<p class="note orange"><small>Dein Plan für den Tag passt sich sofort an. Bei stechendem Schmerz, Schwellung oder Beschwerden über mehrere Tage: ärztlich abklären.</small></p>';
@@ -340,7 +355,8 @@ if(!P)h+='<p>Für diesen Tag ist kein Training geplant.</p><button data-zufrei>C
 else if(nurPlan)h+=`<h3>${P[0]}, ${P[2]} Min.</h3><ol>${phasen(P).map(x=>`<li>${x[0]}: ${x[1]} Min.</li>`).join('')}</ol><button data-lauf>Training öffnen</button>`;
 else{const n=P[0].slice(6).replace(' & Rumpf','');h+=`<h3>${n}</h3><p>${T[n].map(u=>U[u][0]).join(', ')}</p>${cardio}<p><button data-start="${n}" style="width:100%">Los geht’s</button></p>`}}
 if(wahl==='eigene')h+=eigeneUI();
-if(wahl==='frei')h+='<p>Was willst du heute trainieren?</p>'+Object.keys(GR).map(n=>chip(frei.g.includes(n),`data-gr="${n}"`,n)).join('')+chip(frei.c,'data-fc','Cardio')+cardioWahl()+'<p>Oder direkt ein Ganzkörpertraining (Cardio oben wählbar):</p>'+['Ganzkörper A','Ganzkörper B'].map(n=>`<button class="alt" data-start="${n}">${n}</button>`).join('')+'<p>Für ein eigenes Workout: Wie viel Zeit hast du?</p>'+[20,30,45,60,75,90].map(m=>chip(frei.min===m,`data-min="${m}"`,m+' Min.')).join('')+'<p><button data-los style="width:100%">Workout erstellen</button></p><p id="fm" role="status"></p>'}}
+if(wahl==='frei')h+='<button class="alt" data-zueigene style="width:100%">Meine Trainingspläne</button>';
+if(wahl==='frei')h+='<p>Was willst du heute trainieren?</p>'+Object.keys(GR).map(n=>chip(frei.g.includes(n),`data-gr="${n}"`,n)).join('')+chip(frei.c,'data-fc','Cardio')+cardioWahl()+'<p>Oder direkt ein Ganzkörpertraining (Cardio oben wählbar):</p>'+['Ganzkörper A','Ganzkörper B'].map(n=>`<button class="alt" data-start="${n}">${n}</button>`).join('')+'<p>Für ein eigenes Workout: Wie viel Zeit hast du?</p>'+[20,30,45,60,75,90].map(m=>chip(frei.min===m,`data-min="${m}"`,m+' Min.')).join('')+'<p><button data-los style="width:100%">Workout erstellen</button></p><p id="fm" role="status"></p>'+einzel()}}
 else if(!akt)h+='<h2>Aktuelles Training</h2><p>Gerade läuft kein Training. Starte eines auf der Startseite.</p>';
 else{
 h+=`<h2>${akt.n}</h2>${akt.info?`<p>${akt.info}</p>`:''}`+akt.ex.map(e=>`<p class="note">${zeile(e)}</p>`).join('')+(akt.c?`<p class="note">${cz(akt)}</p>`:'');
@@ -348,7 +364,7 @@ u=akt.vor&&(akt.cp||akt.cardio&&!akt.c)?null:liste()[akt.i];
 if(u){
 h+=`<h3>${U[u][0]} (${akt.i+1} von ${liste().length})</h3>`+V.map((n,v)=>chip(akt.v===v,`data-v="${v}"`,`${n}: ${U[u][v+1]}`)).join('');
 if(akt.v!=null){fig=true;h+=anleitung(u,akt.v)+`<p>${tipp(u,akt.v).text}</p><p>${akt.v===3?'Zusatzgewicht':'Gewicht'}: <b id="gw"></b></p>`+wheel('kg',0,250)+`<button class="alt half${akt.half?' on':''}" data-half>+ 0,5 kg</button>`+[0,1,2].map(j=>`<p>Satz ${j+1}: Wiederholungen</p>`+wheel('r'+j,0,30)).join('')+'<p>Wie war es? Tippen speichert die Übung.</p>'+['leicht','mittel','schwer'].map(x=>`<button data-g="${x}">${x}</button>`).join('')+'<p id="gm" role="status"></p>'}
-h+='<button class="alt" data-skip>Übung überspringen</button>'}
+h+=umbau(u)+'<button class="alt" data-skip>Übung überspringen</button>'}
 else if(akt.cp)h+=`<h3>Cardio ${akt.vor?'zuerst':'zum Schluss'}</h3><button data-cp>Zum Cardio</button>`;
 else if(akt.cardio&&!akt.c)h+=`<h3>Cardio</h3><p>Minuten:</p>${wheel('cm',5,120)}<p>Gerät antippen zum Speichern:</p>`+['Laufband','Fahrrad','Rudergerät','Crosstrainer'].map(a=>`<button data-ca="${a}">${a}</button>`).join('');
 h+='<button class="alt" data-end>Training beenden</button>'}
@@ -365,13 +381,26 @@ function gewicht(){const e=$('gw');if(e&&akt)e.textContent=zahl(akt.w.kg+(akt.ha
 const neu=(n,extra)=>{akt={n,i:0,v:null,ex:[],w:{},d:sel.tag,...extra};wahl=null;seite=3;markNav()};
 $('p0').addEventListener('click',e=>{
 const b=e.target.closest('button'),tag=e.target.closest('.day');
-if(!b){if(tag&&tag.dataset.tag){const z=tag.nextElementSibling,l=log.filter(x=>x.d===tag.dataset.tag);const i=tag.dataset.jetzt===undefined?99:+tag.dataset.jetzt;z.innerHTML=z.innerHTML?'':(l.map(karte).join('')||'<p class="note">Kein Training protokolliert.</p>')+(i<=jetzt().i?`<button data-day="${i}" data-datum="${tag.dataset.tag}"${akt?' data-beenden>Aktuelles Training beenden und dieses starten':'>Training für diesen Tag starten'}</button>`:'')}return}
+if(!b){if(tag&&tag.dataset.tag){const z=tag.nextElementSibling,l=log.filter(x=>x.d===tag.dataset.tag);const i=tag.dataset.jetzt===undefined?99:+tag.dataset.jetzt;z.innerHTML=z.innerHTML?'':(l.map(karte).join('')||'<p class="note">Kein Training protokolliert.</p>')+(i<=jetzt().i?`<button data-day="${i}" data-datum="${tag.dataset.tag}"${akt?' data-beenden>Aktuelles Training beenden und dieses starten':'>Training für diesen Tag starten'}</button>`:'')+(i<=jetzt().i?(aus[tag.dataset.tag]?`<button class="alt" data-aufheben="${tag.dataset.tag}">Auslassen zurücknehmen</button>`:`<button class="alt" data-aus="${i}" data-t="${tag.dataset.tag}">Training auslassen</button>`):'')}return}
 const d=b.dataset;let fertig,hoch=false;
 if('beenden'in d&&akt){
 if(akt.ph){const sec=Math.round(gesamt()/1000);if(sec)log.push({d:akt.d,n:akt.n,ex:akt.ex,run:{sec,km:0,hr:0,g:'–',art:'nicht bewertet'}})}
 else if(akt.ex.length||akt.c||akt.run)log.push({d:akt.d,n:akt.n,ex:akt.ex,c:akt.c,run:akt.run});
 akt=null}
-if(d.pex){entwurf.ex=entwurf.ex.includes(d.pex)?entwurf.ex.filter(x=>x!==d.pex):[...entwurf.ex,d.pex]}
+if(d.aus){b.insertAdjacentHTML('afterend','<p>Was ist der Grund?</p>'+GRUND.map(g=>`<button class="alt" data-grund="${g}" data-i="${d.aus}" data-t="${d.t}">${g}</button>`).join(''));b.disabled=true;return}
+if(d.grund){const i=+d.i,g=d.grund,x={g};
+if(/Keine (Zeit|Lust)/.test(g)&&PL[i]){for(let k=Math.max(i+1,jetzt().i);k<7;k++)if(!PL[k]&&!(fest[tagVon(k)]||{}).fb){x.ziel=tagVon(k);x.e=PL[i];break}}
+aus[d.t]=x;merkeAus();
+if(g==='Muskelkater'){sel={i:Math.min(i+1,6),tag:tagVon(Math.min(i+1,6))};wahl='kater';hoch=true}
+alert(g==='Krank'?'Gute Besserung. Die nächsten 2 Tage sind frei, danach geht es locker weiter. Bei Fieber nicht trainieren.':/Verletzung/.test(g)?'Die restliche Woche ist nur schonend geplant. Lass Schmerzen ärztlich abklären.':x.ziel?'Die Einheit ist auf '+x.ziel+' verschoben.':'Gespeichert. Die Woche ist angepasst, soweit nötig.')}
+else if(d.aufheben){delete aus[d.aufheben];merkeAus()}
+else if('zueigene'in d)wahl='eigene';
+else if(d.fex){const a=frei.ex||[];frei.ex=a.includes(d.fex)?a.filter(y=>y!==d.fex):[...a,d.fex]}
+else if('exlos'in d){if(!(frei.ex||[]).length){$('em').textContent='Wähle mindestens eine Übung.';return}if(frei.c&&cardioDaten().fehlt){$('em').textContent='Wähle bei Cardio Gerät und Art.';return}
+neu('Eigenes Training',{list:[...frei.ex],...(frei.c?{cp:cardioPh(frei.dev,frei.typ,20),cl:cardioDaten().lauf,vor:frei.vor}:{})});hoch=true}
+else if('spaeter'in d||d.nun||d.mit){const L=[...liste()];if(d.mit)L[akt.i]=d.mit;else if(d.nun)L.splice(akt.i,0,...L.splice(+d.nun,1));else L.push(...L.splice(akt.i,1));akt.list=L;akt.v=null;akt.tausch=false}
+else if('tausch'in d)akt.tausch=!akt.tausch;
+else if(d.pex){entwurf.ex=entwurf.ex.includes(d.pex)?entwurf.ex.filter(x=>x!==d.pex):[...entwurf.ex,d.pex]}
 else if('psave'in d){if(!entwurf.name.trim()||!entwurf.ex.length){$('pm').textContent='Bitte Name und mindestens eine Übung wählen.';return}
 const neuP={...entwurf,id:entwurf.id||Date.now()},i=plaene.findIndex(x=>x.id===neuP.id);i<0?plaene.push(neuP):plaene[i]=neuP;merkePlaene();entwurf={id:null,name:'',ex:[]}}
 else if(d.pedit){const x=plaene.find(x=>x.id===+d.pedit);entwurf={...x,ex:[...x.ex]}}
@@ -479,15 +508,8 @@ lager();werte()});
 function zeigeWerte(an){$('p4').hidden=!an;$('wbtn').textContent=an?'Werte ausblenden':'Werte anzeigen';if(an)werte()}
 $('wbtn').onclick=()=>zeigeWerte($('p4').hidden);
 $('goals').addEventListener('change',()=>{if(!$('p4').hidden)werte()});
-const SEITE='https://nowfit.memberarea.club/CheckinCounter/GetClubsCheckinCounterPage';
-async function auslastung(){const t=$('austext');t.textContent='Fitness Poing: wird geladen …';
-try{const r=await fetch(hol('ausurl','')||SEITE,{cache:'no-store'}),x=(await r.text()).replace(/<[^>]*>/g,' '),m=x.match(/Now Fit Poing[\s\S]{0,300}?Eingecheckt:\s*(\d+)/)||x.match(/"n":\s*(\d+)/);if(!m)throw 0;
-t.innerHTML=`Fitness Poing: <b>${+m[1]} eingecheckt</b><br><small>Stand ${new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr</small>`;$('ausein').hidden=true}
-catch(e){t.innerHTML=`Auslastung nicht direkt abrufbar.<br><a href="${SEITE}" target="_blank" rel="noopener" style="color:var(--acc)">Seite von NowFit öffnen</a>`;$('ausein').hidden=false}}
-$('ausneu').onclick=auslastung;
-$('ausurl').value=hol('ausurl','');
-$('ausurl').onchange=e=>{const v=e.target.value.trim();try{localStorage.setItem('ausurl',JSON.stringify(/^https:/.test(v)?v:''))}catch(x){}auslastung()};
-auslastung();
+function auslastung(){const f=$('ausframe');f.onload=()=>$('ausbox').scrollTop=330;f.src='https://nowfit.memberarea.club/CheckinCounter/GetClubsCheckinCounterPage?t='+Date.now()}
+$('ausneu').onclick=auslastung;auslastung();
 const markNav=()=>document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',+b.dataset.tab===seite));
 const tab=n=>{seite=n;wahl=null;zv=zn=false;$('p0').hidden=n!==0&&n!==3;$('p1').hidden=n!==1;$('p2').hidden=n!==2;zeigeWerte(false);markNav();$('aus').hidden=n!==0;if(n===0||n===3){woche();zeig()}};
 document.querySelector('nav').onclick=e=>{const t=e.target.dataset.tab;if(t)tab(+t)};
